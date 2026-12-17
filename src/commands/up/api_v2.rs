@@ -117,10 +117,14 @@ impl Api {
             .await
             .map_err(warned)?;
         let chat = args.chat_session_id.clone();
+        let swarm_slot = match &chat {
+            Some(chat) => chats::swarm::admit_swarm_run(chat).await.map_err(warned)?,
+            None => None,
+        };
         let id = self
             .runs
             .commands
-            .run(args, admission)
+            .run(args, Box::new((admission, swarm_slot)))
             .await
             .map_err(warned)?;
         if let Some(chat) = chat {
