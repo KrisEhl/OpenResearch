@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -42,7 +43,7 @@ import {
   type AgentSelection,
   type UiState,
 } from "../api";
-import type { ModelNudge } from "../api.gen";
+import type { HarnessModel, ModelNudge } from "../api.gen";
 import type { NativeOption } from "../acp";
 import { HarnessLogo, LABS, ModelGlyph, ModelMark } from "./HarnessLogo";
 
@@ -55,6 +56,7 @@ import { AgentIconTile } from "./AgentIcon";
 import { feedLine, lineLab, lineName, lineSection, ModelList, offerOn, type PickedFrom, type PickerLine } from "./ModelList";
 import { harnessMark, listedSignedOut, pickerLines, type PickerAgent } from "./pickerAgents";
 import { useAgentSignIn } from "./HarnessSetupDialog";
+import { modelWindow } from "./Usage";
 
 const MODEL_GROUP_CLASS_NAME = [
   "model-group flex items-center justify-between gap-2",
@@ -334,13 +336,16 @@ export function ModelPicker({
 
   const workspace = useWorkspace();
   const runtime = useRuntime();
-  const { getHarnessesQuery, getOpenCodeProvidersQuery, getLocalModelsQuery, getUiStateQuery, getModelFeedQuery } = workspace.queries;
+  const { getHarnessesQuery, getOpenCodeProvidersQuery, getLocalModelsQuery, getUiStateQuery, getModelFeedQuery, getUsageQuery } = workspace.queries;
 
   const { data: catalog = EMPTY_HARNESSES, isPending: catalogLoading } = useQuery(getHarnessesQuery());
   const { data: providers = EMPTY_PROVIDERS } = useQuery(getOpenCodeProvidersQuery());
   const { data: endpoints = EMPTY_ENDPOINTS } = useQuery(getLocalModelsQuery());
   const { data: uiState } = useQuery(getUiStateQuery());
   const { data: feed } = useQuery(getModelFeedQuery());
+  const { data: usage } = useQuery(getUsageQuery());
+  const plans = usage?.plans;
+  const windowFor = useCallback((agent: PickerAgent, model: HarnessModel) => modelWindow(plans, agent.harness, model), [plans]);
   const pickedHarness = value?.harness;
   const pickedProfile = value?.profile;
   const pickedModel = value?.model;
@@ -682,6 +687,7 @@ export function ModelPicker({
                   selectedAgent={selectedAgent}
                   onPick={pickLine}
                   onToggleFavorite={toggleFavorite}
+                  windowFor={windowFor}
                 >
                   {harnesses.length === 0 && (
                     <div className={MODEL_MORE_CLASS_NAME}>{m.model_picker_detecting_harnesses()}</div>

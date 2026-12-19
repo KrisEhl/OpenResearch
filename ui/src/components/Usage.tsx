@@ -3,7 +3,7 @@ import { useMutate } from "@clo/react-mutation";
 import { useQuery } from "@tanstack/react-query";
 import { Info, RotateCw } from "lucide-react";
 import type { Harness, PlanUsage } from "../api";
-import type { PlanResets, PlanWindow, ResetCredit } from "../api.gen";
+import type { HarnessModel, PlanResets, PlanWindow, ResetCredit } from "../api.gen";
 import { fmtClock } from "../i18n";
 import { harnessDisplayName } from "../modelSelection";
 import { m } from "../paraglide/messages.js";
@@ -24,6 +24,17 @@ const CRITICAL_PERCENT = 5;
 
 export function lowestWindow(plan: PlanUsage): PlanWindow | undefined {
   return plan.windows.reduce<PlanWindow | undefined>((low, window) => !low || window.remainingPercent < low.remainingPercent ? window : low, undefined);
+}
+
+const GENERIC_WORDS = new Set(["and", "all", "models", "model"]);
+
+export function modelWindow(plans: PlanUsage[] | null | undefined, harness: Harness, model: HarnessModel): PlanWindow | undefined {
+  const plan = plans?.find((one) => one.harness === harness.id && (one.profile ?? null) === (harness.profile?.id ?? null));
+  if (!plan) return undefined;
+  const text = `${model.id} ${model.displayName ?? ""}`.toLowerCase();
+  const covers = (window: PlanWindow) => !window.model || window.model.toLowerCase().split(/[^a-z0-9]+/)
+    .some((word) => word.length > 1 && !GENERIC_WORDS.has(word) && text.includes(word));
+  return lowestWindow({ ...plan, windows: plan.windows.filter(covers) });
 }
 
 export function leftTone(percent: number) {
@@ -67,7 +78,7 @@ function fmtReset(ms: number): string {
   return new Intl.DateTimeFormat(getLocale(), options).format(ms);
 }
 
-const fmtResetFull = (ms: number) =>
+export const fmtResetFull = (ms: number) =>
   new Intl.DateTimeFormat(getLocale(), { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(ms);
 
 export function usePlanAgent() {

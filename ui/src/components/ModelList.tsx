@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { flushSync } from "react-dom";
 import { Check, ChevronDown, ChevronRight, Gift, History, Star } from "lucide-react";
 import { fmtNumber, tidyModelName } from "../api";
+import type { HarnessModel, PlanWindow } from "../api.gen";
 import { m } from "../paraglide/messages.js";
 import { CLAUDE_TIERS, type ModelLine, type ModelOffer } from "../modelLines";
 import { AgentIconTile } from "./AgentIcon";
@@ -9,6 +10,7 @@ import { agentLab, LabMark, LABS, ModelMark, modelLab } from "./HarnessLogo";
 import type { PickerAgent } from "./pickerAgents";
 import { Tooltip } from "./ui";
 import { cn } from "./ui/cn";
+import { fmtPercent, fmtResetFull, leftTone, LOW_PERCENT } from "./Usage";
 
 export type PickerLine = ModelLine<PickerAgent>;
 export type PickedFrom = "free" | "favorites" | "lab" | "older" | "search";
@@ -122,6 +124,7 @@ export function ModelList({
   selectedAgent,
   onPick,
   onToggleFavorite,
+  windowFor,
   children,
 }: {
   lines: PickerLine[];
@@ -139,6 +142,7 @@ export function ModelList({
   selectedAgent?: PickerAgent;
   onPick: (line: PickerLine, agent: PickerAgent, from: PickedFrom) => void;
   onToggleFavorite: (family: string) => void;
+  windowFor?: (agent: PickerAgent, model: HarnessModel) => PlanWindow | undefined;
   children?: ReactNode;
 }) {
   const uid = useId();
@@ -293,6 +297,7 @@ export function ModelList({
       freeBadge={section?.id !== FREE}
       onPick={(line, agent) => onPick(line, agent, searching || !section ? "search" : section.id === FREE || section.id === FAVORITES || section.id === OLDER ? section.id : "lab")}
       onToggleFavorite={star}
+      windowFor={windowFor}
     />
   );
 
@@ -392,7 +397,7 @@ export function ModelList({
   );
 }
 
-function ModelRow({ line, agents, selected, entry, onLeave, currentAgent, selectedAgent, favorite, fresh, freeBadge, onPick, onToggleFavorite }: {
+function ModelRow({ line, agents, selected, entry, onLeave, currentAgent, selectedAgent, favorite, fresh, freeBadge, onPick, onToggleFavorite, windowFor }: {
   line: PickerLine;
   agents: PickerAgent[];
   selected: boolean;
@@ -405,11 +410,19 @@ function ModelRow({ line, agents, selected, entry, onLeave, currentAgent, select
   freeBadge: boolean;
   onPick: (line: PickerLine, agent: PickerAgent) => void;
   onToggleFavorite: (family: string, event: MouseEvent<HTMLElement>) => void;
+  windowFor?: (agent: PickerAgent, model: HarnessModel) => PlanWindow | undefined;
 }) {
   const { free } = line.offers[0].model;
   const name = lineName(line);
   const spoken = free ? `${name}, ${m.model_picker_free()}` : name;
   const auto = autoAgent(line, agents, currentAgent);
+  const leftOn = (agent: PickerAgent) => {
+    const offer = line.offers.find((one) => one.tile === agent);
+    return offer && windowFor?.(agent, offer.model);
+  };
+  const leftText = (window: PlanWindow | undefined) => window && m.usage_percent_left({ percent: fmtPercent(window.remainingPercent) });
+  const autoLeft = leftOn(auto);
+  const onAgent = (agent: PickerAgent) => [m.model_picker_model_on({ model: spoken, agent: agent.name }), leftText(leftOn(agent))].filter(Boolean).join(", ");
   const along = (event: KeyboardEvent<HTMLElement>) => {
     const step = inlineStep(event);
     if (!step) return;
@@ -425,7 +438,7 @@ function ModelRow({ line, agents, selected, entry, onLeave, currentAgent, select
         type="button"
         data-nav
         className={MAIN}
-        aria-label={m.model_picker_model_on({ model: spoken, agent: auto.name })}
+        aria-label={onAgent(auto)}
         aria-pressed={selected}
         onKeyDown={along}
         onClick={() => onPick(line, auto)}
@@ -435,15 +448,24 @@ function ModelRow({ line, agents, selected, entry, onLeave, currentAgent, select
         {free && freeBadge && <FreeBadge />}
         {fresh && <span className={cn(BADGE, "bg-accent-blue-subtle text-accent-blue-strong")}>{m.model_picker_new()}</span>}
         {selected && <Check size={14} className="shrink-0 text-accent-blue-strong" aria-hidden="true" />}
+        {autoLeft && (
+          <span
+            aria-hidden="true"
+            title={autoLeft.resetsAt ? m.usage_resets({ date: fmtResetFull(Date.parse(autoLeft.resetsAt)) }) : undefined}
+            className={cn("ms-auto shrink-0 whitespace-nowrap text-xs tabular-nums", autoLeft.remainingPercent <= LOW_PERCENT ? leftTone(autoLeft.remainingPercent).text : "text-muted")}
+          >
+            {leftText(autoLeft)}
+          </span>
+        )}
       </button>
       <span className="flex shrink-0 items-center">
         {agents.length > 1 && agents.map((agent) => (
-          <Tooltip key={agent.key} interactive content={agent.name} className="rounded-md">
+          <Tooltip key={agent.key} interactive content={[agent.name, leftText(leftOn(agent))].filter(Boolean).join(" · ")} className="rounded-md">
             <button
               type="button"
               tabIndex={-1}
               data-agent
-              aria-label={m.model_picker_model_on({ model: spoken, agent: agent.name })}
+              aria-label={onAgent(agent)}
               aria-pressed={agent === selectedAgent}
               onKeyDown={along}
               onClick={() => onPick(line, agent)}
