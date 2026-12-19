@@ -37,6 +37,14 @@ impl Account for Antigravity {
         .await
     }
 
+    async fn read_plan(
+        &self,
+        account: &agents_contract::usage::Reader,
+        _home: Option<PathBuf>,
+    ) -> agents_contract::usage::Read {
+        account::read_plan(&account.bin).await
+    }
+
     fn login_completed(&self) -> Option<fn(&str) -> bool> {
         Some(|output| output.contains("Antigravity CLI") && output.contains("for shortcuts"))
     }
