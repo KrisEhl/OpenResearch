@@ -87,15 +87,25 @@ where
     Ok(load_sessions(store, query)?.into_iter().next())
 }
 
+type ActiveSwarmCompanion = diesel::dsl::And<
+    diesel::dsl::IsNotNull<swarms::companion_session_id>,
+    diesel::dsl::EqAny<swarms::status, [&'static str; 2]>,
+>;
+type ActiveCompanions = diesel::dsl::Select<
+    diesel::dsl::Filter<swarms::table, ActiveSwarmCompanion>,
+    swarms::companion_session_id,
+>;
+
 #[diesel::dsl::auto_type]
 pub fn top_level_chat() -> _ {
     let members: diesel::dsl::Select<swarm_members::table, swarm_members::session_id> =
         swarm_members::table.select(swarm_members::session_id);
-    let companions: diesel::dsl::Select<
-        diesel::dsl::Filter<swarms::table, diesel::dsl::IsNotNull<swarms::companion_session_id>>,
-        swarms::companion_session_id,
-    > = swarms::table
-        .filter(swarms::companion_session_id.is_not_null())
+    let companions: ActiveCompanions = swarms::table
+        .filter(
+            swarms::companion_session_id
+                .is_not_null()
+                .and(swarms::status.eq_any(super::swarm::ACTIVE_SWARM)),
+        )
         .select(swarms::companion_session_id);
     chat_sessions::side_parent_session_id
         .is_null()

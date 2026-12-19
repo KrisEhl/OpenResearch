@@ -384,6 +384,14 @@ pub fn sidebar_cards(
             }
         }
     }
+    for id in chats.clone() {
+        if let Some(companion) = ChatsDb(store)
+            .get_swarm_by_session(&id)?
+            .and_then(|swarm| swarm.companion_session_id)
+        {
+            chats.insert(companion);
+        }
+    }
     let totals = sidebar_totals(store)?;
     let live: Vec<&str> = busy
         .iter()

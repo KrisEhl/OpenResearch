@@ -11,6 +11,8 @@ use diesel::OptionalExtension;
 use serde::{Deserialize, Serialize};
 use store::rows::Lossy;
 use system::error::{Context, Result};
+
+pub(crate) const ACTIVE_SWARM: [&str; 2] = ["running", "paused"];
 use system::now_ms;
 use system::usage::Cost;
 
@@ -391,6 +393,7 @@ impl ChatsDb<'_> {
         }
         Ok(swarms::table
             .filter(swarms::companion_session_id.eq(session_id))
+            .filter(swarms::status.eq_any(ACTIVE_SWARM))
             .select(swarms::id)
             .first(&mut *self.conn())
             .optional()?)
@@ -990,7 +993,7 @@ impl ChatsDb<'_> {
         let changed = diesel::update(
             swarms::table
                 .find(swarm_id)
-                .filter(swarms::status.eq_any(["running", "paused"])),
+                .filter(swarms::status.eq_any(ACTIVE_SWARM)),
         )
         .set((
             swarms::status.eq(next_status),

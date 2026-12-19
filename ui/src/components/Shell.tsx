@@ -500,7 +500,7 @@ function Sidebar({
     const prefix = machinePrefix(swarmSources[index].machine);
     for (const swarm of query.data ?? []) {
       swarmsBySession.set(`${prefix}${swarm.sessionId}`, swarm);
-      if (swarm.companionSessionId) swarmCompanions.set(`${prefix}${swarm.companionSessionId}`, swarm.sessionId);
+      if (swarm.companionSessionId && (swarm.status === "running" || swarm.status === "paused")) swarmCompanions.set(`${prefix}${swarm.companionSessionId}`, swarm.sessionId);
     }
   });
   const openPrefix = openOwn ? "" : `${openRoute.machine}\0`;

@@ -6,7 +6,8 @@ fn sidebar_change(event: &UiEvent) -> Option<String> {
         UiEvent::ChatSessionDeleted { session_id }
         | UiEvent::ChatBusy { session_id, .. }
         | UiEvent::ChatBackground { session_id }
-        | UiEvent::ChatBranch { session_id, .. } => Some(session_id.clone()),
+        | UiEvent::ChatBranch { session_id, .. }
+        | UiEvent::SwarmUpdated { session_id, .. } => Some(session_id.clone()),
         UiEvent::ChatMessage {
             session_id,
             message,
