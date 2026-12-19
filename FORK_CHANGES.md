@@ -1,0 +1,57 @@
+# Fork changes
+
+What this fork ([KrisEhl/OpenResearch](https://github.com/KrisEhl/OpenResearch)) changes on top of upstream [alphaXiv/OpenResearch](https://github.com/alphaXiv/OpenResearch), newest first. Each entry links the commit that carries it. All of it lives on `main`, which is what the installed app is built from.
+
+Base: upstream `main` at [`ba4bf94e`](https://github.com/alphaXiv/OpenResearch/commit/ba4bf94e) (2026-12-19).
+
+## Running the fork
+
+`/Applications/OpenResearch.app` is built from this checkout, with auto-update off so upstream canaries don't replace it.
+
+```sh
+node scripts/build-host.mjs                 # all four orx-host targets; Linux remotes need them
+pnpm -C ui build
+ORX_EMBED_HOST_DIR=target/host-binaries bash scripts/build-macos-app.sh
+```
+
+To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` over the installed app, `kill -USR2` the `up --app-window` server, wait for it to exit, SIGTERM its window process, and `open` the app. The new server must start within 5 minutes to adopt the agents the keepers hold.
+
+## Changes
+
+| Date | Change | Commit |
+| --- | --- | --- |
+| 2026-12-19 | Model picker shows usage left per model | [`98eea9f8`](https://github.com/KrisEhl/OpenResearch/commit/98eea9f8) |
+| 2026-12-19 | Companion chats rejoin the sidebar once their swarm ends | [`75ffe202`](https://github.com/KrisEhl/OpenResearch/commit/75ffe202) |
+| 2026-12-19 | Queued agent switch no longer waits on the usage limit it escapes | [`161a1533`](https://github.com/KrisEhl/OpenResearch/commit/161a1533) |
+| 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
+| 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
+
+### Model picker shows usage left per model
+
+Every model row in the model picker (swarm roster, chat composer, everywhere the picker appears) shows "N% left" for the agent that row would pick, and each agent icon's tooltip shows that agent's own figure, so a model with usage remaining is easy to find. It reads the same plan data as the Usage panel. Plan-wide windows apply to every model. Per-model windows, such as Antigravity's "Gemini" and "Claude and GPT" or Claude's "Fable", apply to the models whose names match. The lowest applicable window counts. The figure is coloured once it is low and shows the reset time on hover.
+
+Files: `ui/src/components/Usage.tsx` (`modelWindow`), `ui/src/components/ModelPicker.tsx`, `ui/src/components/ModelList.tsx`.
+
+### Companion chats rejoin the sidebar once their swarm ends
+
+A swarm's companion chat was hidden from Inbox and Working for good, even after the swarm completed or stopped. It is now hidden only while its swarm is running or paused, and the sidebar refreshes when a swarm's status changes.
+
+Files: `crates/chats/src/db/swarm.rs` (`ACTIVE_SWARM`), `crates/chats/src/db/tables.rs`, `crates/chats/src/commands/mod.rs`, `src/commands/up/sidebar.rs`, `ui/src/components/Shell.tsx`.
+
+### Queued agent switch no longer waits on the usage limit it escapes
+
+Switching a swarm member off an agent that had hit its usage limit, such as a used-up Codex plan, queued the switch behind that same limit, so it waited for the reset. A queued message that changes the chat's agent, profile or model is no longer held by the old agent's limit.
+
+Files: `crates/chats/src/usage_hold.rs`.
+
+### Antigravity plan usage in percent
+
+The Usage panel shows Google Antigravity's quota windows (5-hour and weekly, per model group) as percentages, read from `agy usage --json`, instead of only dollars spent.
+
+Files: `crates/agents-antigravity/src/account.rs`, `src/lib.rs`, `src/process.rs`, `Cargo.toml`.
+
+### SSH runs keep their host awake
+
+`orx-host` starts SSH runs with `--keep-awake`, as local runs already were, so a remote doesn't idle-sleep in the middle of a run.
+
+Files: `crates/orx-host/src/server.rs`, `arc/experiments.md`.
