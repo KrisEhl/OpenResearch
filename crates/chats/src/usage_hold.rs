@@ -46,6 +46,13 @@ impl QueuedMessage {
         {
             return Ok(true);
         }
+        if self.agent.as_ref().is_some_and(|agent| {
+            agent.harness != session.harness
+                || agent.profile != session.profile_id
+                || agent.model.is_some() && agent.model != session.model
+        }) {
+            return Ok(false);
+        }
 
         let Some(turn) =
             turns::Turns::latest_turn(store, &session.id)?.filter(waiting_for_recovery)
