@@ -707,6 +707,7 @@ impl Host {
             .open(dir.join("wrapper.log"))?;
         let mut child = Command::new(&self.binary)
             .arg("wrap")
+            .arg("--keep-awake")
             .arg(&dir)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
