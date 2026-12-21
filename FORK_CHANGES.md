@@ -33,12 +33,33 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
+| 2026-12-21 | A project can name its main metric | [`586a3d16`](https://github.com/KrisEhl/OpenResearch/commit/586a3d16) |
+| 2026-12-21 | Progress tab lists every experiment | [`539cc127`](https://github.com/KrisEhl/OpenResearch/commit/539cc127) |
+| 2026-12-21 | Side panel hides, Settings closes | [`1382d8ab`](https://github.com/KrisEhl/OpenResearch/commit/1382d8ab) |
 | 2026-12-21 | A run can require a Learned line on earlier experiments | [`a44516c0`](https://github.com/KrisEhl/OpenResearch/commit/a44516c0) |
 | 2026-12-19 | Model picker shows usage left per model | [`98eea9f8`](https://github.com/KrisEhl/OpenResearch/commit/98eea9f8) |
 | 2026-12-19 | Companion chats rejoin the sidebar once their swarm ends | [`75ffe202`](https://github.com/KrisEhl/OpenResearch/commit/75ffe202) |
 | 2026-12-19 | Queued agent switch no longer waits on the usage limit it escapes | [`161a1533`](https://github.com/KrisEhl/OpenResearch/commit/161a1533) |
 | 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
 | 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
+
+### A project can name its main metric
+
+The Progress chart drew whichever headline most experiments shared. A menu on the chart title now picks the project's main metric from the headlines its runs report; it is saved as `mainMetric` in the project's settings. The chart and list then use it, and `orx exp run` refuses an experiment whose view does not lead with that signal, naming the lines to add. Off until a metric is picked. A child experiment inherits its parent's view.
+
+Files: `crates/runs/src/main_metric.rs`, `crates/runs/src/commands/engine.rs`, `crates/projects/src/db/projects.rs`, `crates/projects/src/routes/settings.rs`, `ui/src/components/MainMetricMenu.tsx`, `ui/src/components/ExperimentsClimb.tsx`, `ui/src/App.tsx`, `agent-skills/orx-experiment-runs/references/view.md`, `e2e/tests/progress-chart.spec.ts`.
+
+### Progress tab lists every experiment
+
+The list under the chart is one table, newest first, with a Status column in place of the Improvements and No result tabs. A handle resizes the list against the chart, column edges resize the columns, and a long metric label is shortened in the header with the full text on hover.
+
+Files: `ui/src/components/ExperimentsClimb.tsx`, `e2e/tests/progress-chart.spec.ts`.
+
+### Side panel hides, Settings closes
+
+The side panel's button says "Hide panel" and a "Show panel" button brings the last tab back; closing a tab selects its neighbour. Settings has a close button and leaves on Escape. The usage popovers are wider.
+
+Files: `ui/src/App.tsx`, `ui/src/components/WorkspaceTools.tsx`, `ui/src/components/SettingsPage.tsx`, `ui/src/components/ChatPanel.tsx`, `ui/src/components/UsageMenu.tsx`, `ui/src/components/StatusStrip.tsx`.
 
 ### A run can require a Learned line on earlier experiments
 
