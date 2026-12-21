@@ -10,6 +10,11 @@ experiment's page, so keep it to a few lines:
   why: `Learned: …`. Say what the result means for the next step, not every
   number; the run page shows the measures.
 
+When the user has turned the requirement on, `orx exp run` refuses to launch
+while an experiment this chat created has a finished run and no `Learned:`
+line, and names the experiments to fix. A run that crashed or was cancelled
+needs no line.
+
 Setup details (datasets, controls, formulas, leakage checks) belong in the code,
 the run's printed configuration, or a report (`orx-reports`), not here.
 

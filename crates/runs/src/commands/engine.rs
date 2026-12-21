@@ -201,6 +201,20 @@ impl Command for CreateRun {
         let chat = cx.chat?;
         let api = cx.runs.clone();
         let experiment = crate::resolve::resolve_experiment(&api.store(), &args.exp_id)?;
+        if let Some(chat) = &chat {
+            let since = system::settings::read()
+                .context("Could not read the settings to check the Learned requirement")?
+                .require_learned_since;
+            if let Some(since) = since {
+                let missing = crate::learned::missing(&api.store(), chat, since, &experiment.id)?;
+                if !missing.is_empty() {
+                    return Err(ApiError(
+                        StatusCode::CONFLICT,
+                        crate::learned::refusal(&missing),
+                    ));
+                }
+            }
+        }
         args.chat_session_id = chat;
         let (id, backend, warnings) = (cx.wiring.launch)(experiment.clone(), args)
             .await

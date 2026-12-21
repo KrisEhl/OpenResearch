@@ -62,6 +62,20 @@ impl RunsDb<'_> {
             .map(LocalExperiment::from))
     }
 
+    pub fn experiments_of_chat_since(self, chat: &str, since: i64) -> Result<Vec<LocalExperiment>> {
+        use schema::local_experiments;
+        Ok(local_experiments::table
+            .filter(local_experiments::chat_session_id.eq(chat))
+            .filter(local_experiments::created_at.ge(since))
+            .filter(local_experiments::archived.eq(false))
+            .order(local_experiments::created_at.asc())
+            .select(ExperimentRow::as_select())
+            .load::<ExperimentRow>(&mut *self.conn())?
+            .into_iter()
+            .map(LocalExperiment::from)
+            .collect())
+    }
+
     pub fn list_experiments_by_chat_session(
         self,
         session_id: &str,
