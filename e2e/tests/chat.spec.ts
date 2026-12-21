@@ -372,7 +372,7 @@ test('the chat header finds existing side chats once the first one is sent', asy
     await draft.fill(question)
     await draft.press('Enter')
     await expect(page.getByText(answer)).toBeVisible()
-    await page.getByRole('button', { name: 'Close panel' }).click()
+    await page.getByRole('button', { name: 'Hide panel' }).click()
   }
 
   await startSideChat('Compare batch sizes.', 'Try batches of 32 and 64.')
@@ -401,7 +401,7 @@ test('the chat header finds existing side chats once the first one is sent', asy
   await page.getByRole('button', { name: 'New tab' }).click()
   await expect(page.getByRole('menuitem', { name: 'New side chat' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Close panel' }).click()
+  await page.getByRole('button', { name: 'Hide panel' }).click()
   await history.click()
   await expect(search).toBeFocused()
 })

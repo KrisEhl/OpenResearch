@@ -2,7 +2,7 @@ import { useWorkspace } from "../workspace";
 import { type ChatSession, type WorkspacePane, timeAgo } from "../api";
 import { WorkspaceDomContext } from "../WorkspaceDom";
 import { useContext, useRef, useState } from "react";
-import { Ellipsis, FlaskConical, FolderOpen, Package, Cpu, MessageSquarePlus, MessagesSquare, Plus, Search, Terminal } from "lucide-react";
+import { Ellipsis, FlaskConical, FolderOpen, Package, PanelRightOpen, Cpu, MessageSquarePlus, MessagesSquare, Plus, Search, Terminal } from "lucide-react";
 import { Popover } from "@base-ui/react/popover";
 import { Menu } from "@base-ui/react/menu";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
@@ -25,9 +25,10 @@ type WorkspaceTool = {
   pressed?: boolean;
 };
 
-export function WorkspaceTools({ placement, showAddMenu, activeView, sessionId, onCompute, onFiles, onTerminal, findOpen, onFind, onArtifacts, onExperiments, onBoard, onSideChat, sessions, onSelectSideChat, onRenameSideChat, onDeleteSideChat }: {
+export function WorkspaceTools({ placement, showAddMenu, onShowPanel, activeView, sessionId, onCompute, onFiles, onTerminal, findOpen, onFind, onArtifacts, onExperiments, onBoard, onSideChat, sessions, onSelectSideChat, onRenameSideChat, onDeleteSideChat }: {
   placement: "corner" | "tabs" | "max" | "mobile";
   showAddMenu?: boolean;
+  onShowPanel?: () => void;
   activeView: "files" | "artifacts" | "experiments" | "terminal" | null;
   sessionId: string | null;
   onCompute: () => void;
@@ -105,12 +106,15 @@ export function WorkspaceTools({ placement, showAddMenu, activeView, sessionId, 
     );
   }
   if (placement === "max") return <>{history}<WorkspaceAddMenu compact tools={tools} /></>;
-  if (!showAddMenu && !history) return null;
+  if (!showAddMenu && !history && !onShowPanel) return null;
 
   return (
     <div data-paired={history && showAddMenu ? true : undefined} className="workspace-tools absolute end-1.5 top-1.5 mac-titlebar:end-2 mac-titlebar:top-2 z-30 flex items-center gap-1">
       {history}
       {showAddMenu && <WorkspaceAddMenu tools={tools} />}
+      {onShowPanel && <Tooltip interactive content={m.app_show_panel()}>
+        <IconButton aria-label={m.app_show_panel()} onClick={onShowPanel}><PanelRightOpen size={16} className="rtl:-scale-x-100" /></IconButton>
+      </Tooltip>}
     </div>
   );
 }

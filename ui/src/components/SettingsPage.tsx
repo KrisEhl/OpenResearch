@@ -5324,12 +5324,17 @@ const SETTINGS_TABS: SettingsTabItem[] = [
   { id: "environment", label: m.settings_page_environment, activeTabs: ["environment"], scope: "machine" },
 ];
 
-export function SettingsHeader({ active, onSelect, onPreload, leading }: { active: Tab; onSelect: (tab: Tab) => void; onPreload?: (tab: Tab) => void; leading: ReactNode }) {
+function SettingsClose({ onClose }: { onClose: () => void }) {
+  return <IconButton className="ms-auto shrink-0" aria-label={m.settings_page_close()} aria-keyshortcuts="Escape" data-tip={m.settings_page_close()} onClick={onClose}><X size={16} /></IconButton>;
+}
+
+export function SettingsHeader({ active, onSelect, onClose, onPreload, leading }: { active: Tab; onSelect: (tab: Tab) => void; onClose: () => void; onPreload?: (tab: Tab) => void; leading: ReactNode }) {
   return (
     <header className="mx-auto flex w-full max-w-readable shrink-0 flex-col gap-2 px-8 pt-8">
       <div className="flex items-center gap-2">
         {leading}
         <h1 tabIndex={-1} className="m-0 text-3xl font-semibold text-text">{m.settings_page_settings()}</h1>
+        <SettingsClose onClose={onClose} />
       </div>
       <div
         role="tablist"
@@ -5508,7 +5513,7 @@ function ProjectDefaults({ project, onOpenAgents }: { project: Project; onOpenAg
   );
 }
 
-function ProjectSettings({ project, onRemoved, onOpenAgents }: { project: Project; onRemoved: () => void; onOpenAgents: () => void }) {
+function ProjectSettings({ project, onRemoved, onOpenAgents, onClose }: { project: Project; onRemoved: () => void; onOpenAgents: () => void; onClose: () => void }) {
   const workspace = useWorkspace();
   const revealLabel = useFileManagerLabel();
   const nameId = useId();
@@ -5543,7 +5548,10 @@ function ProjectSettings({ project, onRemoved, onOpenAgents }: { project: Projec
 
   return (
     <>
-      <h1 tabIndex={-1}>{m.sidebar_project_settings()}</h1>
+      <div className="flex items-start gap-2">
+        <h1 tabIndex={-1}>{m.sidebar_project_settings()}</h1>
+        <SettingsClose onClose={onClose} />
+      </div>
       <div className="settings-stack mt-4.5">
         <section className={SETTINGS_STACK_SECTION_CLASS_NAME}>
           <div className={SETTINGS_CARD_CLASS_NAME}>
@@ -5811,12 +5819,14 @@ export function SettingsView({
   tab,
   project,
   onSelectTab,
+  onClose,
   onProjectRemoved,
   remote = false,
 }: {
   tab: Tab;
   project: Project | null;
   onSelectTab: (tab: Tab) => void;
+  onClose: () => void;
   onProjectRemoved: () => void;
   remote?: boolean;
 }) {
@@ -5891,7 +5901,7 @@ export function SettingsView({
         </ScopedSettingsWorkspace>
       )}
       {showsAppearance && <AppearanceTab />}
-      {tab === "project" && project && <ProjectSettings key={project.id} project={project} onRemoved={onProjectRemoved} onOpenAgents={() => onSelectTab("agents")} />}
+      {tab === "project" && project && <ProjectSettings key={project.id} project={project} onRemoved={onProjectRemoved} onOpenAgents={() => onSelectTab("agents")} onClose={onClose} />}
       {isFunctional && (
         <>
           <SettingsScopeBanner

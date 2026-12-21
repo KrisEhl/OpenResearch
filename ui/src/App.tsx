@@ -28,6 +28,7 @@ import {
   safeLocation,
   taskLocation,
   type Pane,
+  parsePane,
   type TaskWorkspace,
 } from "./workspaceState";
 
@@ -73,13 +74,13 @@ import {
   FolderOpen,
   GitBranch,
   Maximize2,
+  PanelRightClose,
   MessagesSquare,
   Minimize2,
   Package,
   ScrollText,
   Terminal,
   Users,
-  X,
 } from "lucide-react";
 
 import {
@@ -237,7 +238,7 @@ function useStableStringMap(next: Map<string, string>): Map<string, string> {
 
 const errorText = (error: unknown) => ltr(error instanceof Error ? error.message : String(error));
 
-export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo; projectId: string; pane?: Pane }) {
+export default function App({ runtime, projectId }: { runtime: RuntimeInfo; projectId: string }) {
   const { id: elementId } = useContext(WorkspaceDomContext);
   const { onHostConnectRequest, onSettingsViewRequest, takeSettingsView } = useWorkspace().events;
 
@@ -286,6 +287,10 @@ export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo
       : (state.resolvedLocation ?? state.location)),
   });
   const destination = parseDestination(location.pathname);
+  const pane = useMemo(() => {
+    const value = new URLSearchParams(location.searchStr).get("pane");
+    try { return value ? parsePane(JSON.parse(value)) : undefined; } catch { return undefined; }
+  }, [location.searchStr]);
   const mainView = destination?.kind === "skills" ? "agents" : destination?.kind === "settings" ? destination.section ?? "settings" : "chat";
   const rememberedSessionRef = useRef<string | null>(null);
   const rememberedProjectRef = useRef(projectId);
@@ -597,6 +602,7 @@ export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo
     { enabled: previewTab !== null && rightTabKey(previewTab) === rightTabKey(rightTab), ignoreInputs: true },
   );
 
+  const visibleRightTabsRef = useRef<RightTab[]>([]);
   const forgetRightTab = useCallback((tab: RightTab, selectFallback: boolean) => {
     const key = rightTabKey(tab);
     if (typeof tab === "object" && "spawnPartId" in tab) subagentExpansions.current.delete(`${tab.sessionId}:${tab.spawnPartId}`);
@@ -615,9 +621,11 @@ export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo
     tabHistoryRef.current = next;
     setTabHistory(next);
     if (!selectFallback) return;
-    const fallback = contentState.fallbackKey
-      ? next.find((item) => rightTabKey(item) === contentState.fallbackKey)
-      : undefined;
+    const open = visibleRightTabsRef.current;
+    const closedAt = open.findIndex((item) => rightTabKey(item) === key);
+    const remaining = open.filter((item) => rightTabKey(item) !== key);
+    const fallback = (contentState.fallbackKey ? next.find((item) => rightTabKey(item) === contentState.fallbackKey) : undefined)
+      ?? remaining.at(Math.min(Math.max(closedAt, 0), remaining.length - 1));
     const focusWasInPanel = document.activeElement?.closest(".right-pane");
     if (fallback) {
       if (focusWasInPanel) pendingTabFocus.current = rightTabKey(fallback);
@@ -1837,6 +1845,9 @@ export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo
     { id: "experiments" as const, open: experimentsTabOpen, label: m.app_progress(), icon: FlaskConical },
   ].filter((tab) => tab.open);
   const visibleRightTabs: RightTab[] = [...leadingFileTabs, ...homeTabs.map((tab) => tab.id), ...orderedContentTabs];
+  visibleRightTabsRef.current = visibleRightTabs;
+  const hiddenPanelTab = panelOpen ? undefined
+    : tabHistory.filter((item) => visibleRightTabs.some((tab) => rightTabKey(tab) === rightTabKey(item))).at(-1) ?? visibleRightTabs.at(0);
   const canSwitchTabs = panelOpen && mainView === "chat" && visibleRightTabs.length > 0;
   const cycleTab = (direction: number) => {
     const current = visibleRightTabs.findIndex((tab) => rightTabKey(tab) === rightTabKey(rightTab));
@@ -2024,7 +2035,7 @@ export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo
           <ChatPanel
             find={mainFind}
             headerTools={showWorkspaceTools && !panelCoversChat && (
-              <WorkspaceTools placement="corner" showAddMenu={!panelOpen && !mobile} {...workspaceToolProps} />
+              <WorkspaceTools placement="corner" showAddMenu={!panelOpen && !mobile} onShowPanel={hiddenPanelTab && !mobile ? () => focusOpenedTab(hiddenPanelTab, () => setRightTab(hiddenPanelTab)) : undefined} {...workspaceToolProps} />
             )}
             projectId={projectId}
             projectName={projectLabel(activeProject)}
@@ -2110,6 +2121,7 @@ export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo
                 tab={mainView}
                 project={activeProject}
                 onSelectTab={selectMainView}
+                onClose={() => selectMainView("chat")}
                 onProjectRemoved={() => setProjectId(null)}
               />
             ) : null}
@@ -2171,18 +2183,18 @@ export default function App({ runtime, projectId, pane }: { runtime: RuntimeInfo
                     {panelMax ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
                   </IconButton>
                 </Tooltip>
-                <Tooltip interactive content={m.app_close_panel()}>
+                <Tooltip interactive content={m.app_hide_panel()}>
                   <IconButton
                     size="small"
                     className="rounded-md"
-                    aria-label={m.app_close_panel()}
+                    aria-label={m.app_hide_panel()}
                     onClick={() => {
                       setActiveSwarmTabKey(null);
                       closePanel();
                       setPanelMax(false);
                     }}
                   >
-                    <X size={14} />
+                    <PanelRightClose size={14} className="rtl:-scale-x-100" />
                   </IconButton>
                 </Tooltip>
               </div>

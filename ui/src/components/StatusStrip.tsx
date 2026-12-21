@@ -116,7 +116,7 @@ function UsageSegment({ report, error, onOpen, machine, remote, stale, fetchedAt
     </Tooltip>
     <Popover.Portal container={portalContainer}>
       <Popover.Positioner side="top" align="start" sideOffset={6} collisionPadding={8} className="z-50">
-        <Popover.Popup aria-label={m.usage_on({ machine })} className="outline-none w-80 max-w-[calc(100vw-1rem)] max-h-(--available-height) overflow-y-auto rounded-lg border border-border bg-background px-3 text-sm shadow-menu">
+        <Popover.Popup aria-label={m.usage_on({ machine })} className="outline-none w-96 max-w-[calc(100vw-1rem)] max-h-(--available-height) overflow-y-auto rounded-lg border border-border bg-background px-3 text-sm shadow-menu">
           {machines && (
             <div className="flex flex-wrap items-center gap-1 border-b border-border-variant py-2">
               <div role="group" aria-label={m.machines_popover_label()} className={cn(SEGMENTED_CLASS_NAME, "w-full [&_button]:flex-1 [&_button]:truncate")}>

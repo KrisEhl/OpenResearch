@@ -2983,6 +2983,11 @@ export function ChatPanel({
     composerRef.current?.focus();
   }, { enabled: busy && mainView === "chat", preventDefault: true, stopPropagation: false, conflictBehavior: "allow" });
 
+  useHotkey("Escape", () => {
+    if (document.querySelector("[data-popup-open]")) return;
+    onSelectMainView("chat");
+  }, { enabled: mainView !== "chat" && !contentInert, ignoreInputs: true, conflictBehavior: "allow" });
+
   function stopNotifyingParent(session: ChatSession) {
     mutPatchChatSession.run(workspace, session, { notifyParent: false });
   }
@@ -3084,7 +3089,7 @@ export function ChatPanel({
       <>
         <section inert={contentInert} className="chat-pane flex-1 min-w-0 flex flex-col bg-background min-h-0">
           {mainView === "project" && !shell.railDocked && <div className="mac-titlebar-spacer flex h-12 mac-titlebar:h-titlebar shrink-0 items-center">{railClosedControls}</div>}
-          {mainView !== "project" && <SettingsHeader active={mainView} onSelect={onSelectMainView} onPreload={preloadSettingsTab} leading={railReopen} />}
+          {mainView !== "project" && <SettingsHeader active={mainView} onSelect={onSelectMainView} onClose={() => onSelectMainView("chat")} onPreload={preloadSettingsTab} leading={railReopen} />}
           {/* Keyed per view so no tab inherits the chat thread's or another tab's scroll offset. */}
           <div key={mainView} className="settings-view-scroll flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable_both-edges]">
             {contentError ? <div role="alert" className="p-6 text-subtext">{contentError}<Button onClick={onRetryContent}>{m.app_retry()}</Button></div>

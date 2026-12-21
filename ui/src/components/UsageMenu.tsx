@@ -128,7 +128,7 @@ export function UsageMenu({ usage, busy, harness, profile, sessionId, remote, on
       </Popover.Trigger>
       <Popover.Portal container={portalContainer}>
         <Popover.Positioner side="top" align="end" sideOffset={8} collisionPadding={8} className="z-50">
-          <Popover.Popup aria-label={m.usage_menu()} className="outline-none w-78 max-w-[calc(100vw-1rem)] max-h-(--available-height) overflow-y-auto rounded-lg border border-border bg-background px-3 text-sm shadow-menu">
+          <Popover.Popup aria-label={m.usage_menu()} className="outline-none w-96 max-w-[calc(100vw-1rem)] max-h-(--available-height) overflow-y-auto rounded-lg border border-border bg-background px-3 text-sm shadow-menu">
             {sections.map((section, index) => <div key={index} className={cn("py-2.5", index > 0 && "border-t border-border-variant")}>{section}</div>)}
           </Popover.Popup>
         </Popover.Positioner>
