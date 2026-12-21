@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "Wyświetlane eksperymenty",
   "experiments_climb_col_status": "Stan",
   "experiments_climb_not_run": "Nieuruchomiony",
-  "experiments_climb_result_unavailable": "Wynik niedostępny"
+  "experiments_climb_result_unavailable": "Wynik niedostępny",
+  "experiments_climb_metric_menu": "Główna metryka",
+  "experiments_climb_metric_auto": "Najczęściej raportowana",
+  "experiments_climb_metric_hint": "Po wybraniu metryki każde nowe uruchomienie musi raportować ją jako pierwszą, inaczej orx odmówi startu."
 }

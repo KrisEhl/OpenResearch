@@ -215,6 +215,12 @@ impl Command for CreateRun {
                 }
             }
         }
+        let metric = projects::settings(&api.store(), &experiment.project_id)?.main_metric;
+        if let Some(metric) = &metric {
+            if let Some(refusal) = crate::main_metric::refusal(&api.store(), &experiment, metric)? {
+                return Err(ApiError(StatusCode::CONFLICT, refusal));
+            }
+        }
         args.chat_session_id = chat;
         let (id, backend, warnings) = (cx.wiring.launch)(experiment.clone(), args)
             .await

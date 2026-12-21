@@ -12,6 +12,7 @@ mod learned;
 mod ledger;
 mod locks;
 pub mod logs;
+mod main_metric;
 pub mod media;
 pub mod monitor;
 pub mod notify;

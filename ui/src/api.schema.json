@@ -7416,6 +7416,13 @@
         "task"
       ]
     },
+    "Better": {
+      "type": "string",
+      "enum": [
+        "lower",
+        "higher"
+      ]
+    },
     "BugReportSettings": {
       "type": "object",
       "properties": {
@@ -12459,6 +12466,25 @@
         "sent"
       ]
     },
+    "MainMetric": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "better": {
+          "$ref": "#/$defs/Better"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "better"
+      ]
+    },
     "ManageFileReq": {
       "type": "object",
       "properties": {
@@ -15187,6 +15213,16 @@
             "string",
             "null"
           ]
+        },
+        "mainMetric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MainMetric"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": true
@@ -15240,6 +15276,17 @@
           "type": [
             "string",
             "null"
+          ],
+          "default": null
+        },
+        "mainMetric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MainMetric"
+            },
+            {
+              "type": "null"
+            }
           ],
           "default": null
         }

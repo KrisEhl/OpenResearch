@@ -1,4 +1,5 @@
 use super::*;
+use crate::db::MainMetric;
 use crate::db::ProjectSettings;
 use crate::db::ProjectsDb;
 use account::StoredAgentSelection;
@@ -22,6 +23,9 @@ pub struct ProjectSettingsEdit {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "Option<String>")]
     k8s_namespace: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "Option<MainMetric>")]
+    main_metric: Option<Option<MainMetric>>,
 }
 
 pub struct GetProjectSettings;
@@ -102,10 +106,18 @@ impl Command for UpdateProjectSettings {
             .map(|namespace| namespace.and_then(nonempty).map(k8s_namespace).transpose())
             .transpose()
             .map_err(bad_request)?;
+        let main_metric = edit
+            .main_metric
+            .map(|metric| metric.map(main_metric).transpose())
+            .transpose()
+            .map_err(bad_request)?;
 
         let store = Store::open()?;
         crate::get_local_project(&store, &id)?.ok_or_else(|| not_found("project"))?;
         let saved = ProjectsDb(&store).update_project_settings(&id, |settings| {
+            if let Some(metric) = main_metric {
+                settings.main_metric = metric;
+            }
             if let Some(slurm) = slurm {
                 settings.slurm = slurm;
             }
@@ -124,6 +136,23 @@ impl Command for UpdateProjectSettings {
         })?;
         Ok(saved)
     }
+}
+
+fn main_metric(metric: MainMetric) -> Result<MainMetric> {
+    let name = metric.name.trim().to_string();
+    if name.is_empty() || name.chars().any(char::is_whitespace) {
+        return Err(anyhow!(
+            "The main metric needs the name of one signal, without spaces."
+        ));
+    }
+    let label = Some(metric.label.trim().to_string())
+        .filter(|label| !label.is_empty())
+        .unwrap_or_else(|| name.clone());
+    Ok(MainMetric {
+        name,
+        label,
+        better: metric.better,
+    })
 }
 
 fn compute_default(target: ComputeDefault) -> Result<ComputeDefault> {

@@ -18,7 +18,9 @@ use system::error::Result;
 use system::now_ms;
 
 use crate::db::ProjectsDb;
-pub use crate::db::{get_local_project, project_env, project_name, ProjectEnvVar, ProjectSettings};
+pub use crate::db::{
+    get_local_project, project_env, project_name, MainMetric, ProjectEnvVar, ProjectSettings,
+};
 use git::Repo;
 
 pub fn create_if_absent(store: &Store, project: &LocalProject) -> Result<bool> {

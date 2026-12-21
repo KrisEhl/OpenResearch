@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { RunStep } from '../src/run.ts'
 import { expect as baseExpect, send, test } from '../src/test.ts'
@@ -49,4 +49,26 @@ test('the Progress pane charts each experiment against the best so far', async (
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Broken loader' }).getByText('marker broken').first()).toBeVisible()
 
+  await page.getByRole('button', { name: 'Progress', exact: true }).click()
+  await page.getByRole('button', { name: 'Main metric' }).click()
+  await page.getByRole('menuitem', { name: 'Val loss' }).click()
+  await expect.poll(async () => (await (await page.request.get(`${orx.url}/api/projects/${project.id}/settings`)).json()).mainMetric).toEqual({ name: 'val_loss', label: 'Val loss', better: 'lower' })
+
+  const read = (name: string) => readFileSync(path.join(dir, name), 'utf8').trim()
+  writeFileSync(path.join(dir, 'other.xml'), '<signal name="accuracy" better="higher" />\n<signal name="val_loss" label="Val loss" better="lower" />\n<view headline="accuracy val_loss" />\n')
+  agent.script('marker deeper', [{ say: 'Deeper stack reported.' }])
+  agent.script('Run Deeper stack.', [{ run: [
+    `id=$(orx create-experiment ${project.id} --title 'Deeper stack' --run-command '${runs.script([{ log: 'marker deeper' }, { orx: { step: 1, of: 1, m: { val_loss: 0.6 } } }])}' | sed -n 's/^ *id: *//p')`,
+    `orx exp view set "$id" --file ${dir}/other.xml`,
+    `orx exp run "$id" --backend local > ${dir}/refused.out 2>&1; printf %s $? > ${dir}/refused.code`,
+    `orx exp view set "$id" --file ${dir}/view.xml`,
+    `orx exp run "$id" --backend local > ${dir}/again.out 2>&1; printf %s $? > ${dir}/again.code`,
+  ].join('\n') }, { say: 'Deeper stack started.' }])
+  await send(page, 'Run Deeper stack.')
+  await expect(page.getByText('Deeper stack reported.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  expect(read('refused.code')).not.toBe('0')
+  expect(read('refused.out')).toContain('compares every experiment on `val_loss`')
+  expect(read('refused.out')).toContain('<view headline="val_loss')
+  expect(read('again.code')).toBe('0')
+  await expect(list.getByRole('row', { name: /Deeper stack/ })).toContainText('Kept')
 })

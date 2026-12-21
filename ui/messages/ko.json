@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "표시할 실험",
   "experiments_climb_col_status": "상태",
   "experiments_climb_not_run": "실행 안 됨",
-  "experiments_climb_result_unavailable": "결과를 볼 수 없음"
+  "experiments_climb_result_unavailable": "결과를 볼 수 없음",
+  "experiments_climb_metric_menu": "주요 지표",
+  "experiments_climb_metric_auto": "가장 많이 보고된 지표",
+  "experiments_climb_metric_hint": "지표를 선택하면 모든 새 실행은 그 지표를 가장 먼저 보고해야 하며, 그렇지 않으면 orx가 실행을 거부합니다."
 }

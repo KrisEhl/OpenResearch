@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "Gösterilen deneyler",
   "experiments_climb_col_status": "Durum",
   "experiments_climb_not_run": "Çalıştırılmadı",
-  "experiments_climb_result_unavailable": "Sonuç kullanılamıyor"
+  "experiments_climb_result_unavailable": "Sonuç kullanılamıyor",
+  "experiments_climb_metric_menu": "Ana metrik",
+  "experiments_climb_metric_auto": "En çok raporlanan",
+  "experiments_climb_metric_hint": "Birini seçtiğinizde her yeni çalıştırma önce onu raporlamalıdır; aksi halde orx başlatmayı reddeder."
 }

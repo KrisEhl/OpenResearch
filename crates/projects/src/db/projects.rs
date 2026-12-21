@@ -30,6 +30,30 @@ pub struct OverleafLink {
     pub root: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MainMetric {
+    pub name: String,
+    pub label: String,
+    pub better: Better,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Better {
+    Lower,
+    Higher,
+}
+
+impl Better {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Better::Lower => "lower",
+            Better::Higher => "higher",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSettings {
@@ -43,6 +67,8 @@ pub struct ProjectSettings {
     pub slurm: SlurmDefaults,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub k8s_namespace: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub main_metric: Option<MainMetric>,
     /// Fields from a newer orx, kept across this version's saves.
     #[serde(flatten)]
     unknown: serde_json::Map<String, serde_json::Value>,

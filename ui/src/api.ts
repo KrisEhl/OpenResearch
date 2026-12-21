@@ -42,6 +42,7 @@ import {
   type RespondReq,
   type SetEnvVarReq,
   type TextAnnotation,
+  type MainMetric,
 } from "./api.gen";
 
 
@@ -428,6 +429,7 @@ export interface ProjectSettings {
   disabledLitSources?: LitSource[];
   slurm?: SlurmDefaults;
   k8sNamespace?: string;
+  mainMetric?: MainMetric;
 }
 
 export interface SlurmDefaults {

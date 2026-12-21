@@ -5,6 +5,11 @@
 - **The headline is the number in the first sentence of the result.** Train on
   loss and judge by accuracy, and the headline is accuracy. If it only exists
   late, list a stand-in after it: `headline="accuracy loss"`.
+- **A project can have a main metric.** When the user has picked one in the
+  Progress tab, every run leads with it: declare that signal with the same
+  `better` and list it first in `headline`, or `orx exp run` refuses the
+  launch and names the lines to add. The run's own measure comes second. A run
+  that improves nothing reports the main metric unchanged.
 - **Declare `better`** on every measure with a direction: without it there is
   no comparison with the parent.
 - **One name, one series, the whole run.** A later stage measuring the same

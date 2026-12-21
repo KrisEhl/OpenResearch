@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Mo
 import { m } from "../paraglide/messages.js";
 import { ltr } from "../i18n";
 import { fmtNumber, type Run } from "../api";
-import type { LocalExperiment } from "../api.gen";
+import type { LocalExperiment, MainMetric } from "../api.gen";
 import { fmtSignal } from "../runMonitor/format";
 import type { SignalSpec } from "../runMonitor/types";
 import { runActive, runDisplay } from "../runDisplay";
@@ -14,6 +14,7 @@ import { useBoxSize } from "./run/useBoxSize";
 import { ticks } from "./run/blocks/Chart";
 import { SEGMENTED_CLASS_NAME } from "./ui";
 import { ResizeHandle } from "./ResizeHandle";
+import { MainMetricMenu } from "./MainMetricMenu";
 
 type Better = "lower" | "higher";
 type Axis = "experiment" | "time";
@@ -71,7 +72,7 @@ const headlineOf = (run: Run) => {
   return headline && typeof value === "number" && Number.isFinite(value) ? { name: headline.name, label: headline.label, value } : null;
 };
 
-export function measureClimb(experiments: LocalExperiment[], runs: Run[]) {
+export function measureClimb(experiments: LocalExperiment[], runs: Run[], metric?: MainMetric | null) {
   const runsByExperiment = new Map<string, Run[]>();
   for (const run of runs) {
     const list = runsByExperiment.get(run.experimentId);
@@ -92,11 +93,21 @@ export function measureClimb(experiments: LocalExperiment[], runs: Run[]) {
     const headline = reading && headlineOf(reading);
     if (headline) counts.set(headline.name, (counts.get(headline.name) ?? 0) + 1);
   }
-  const name = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const signalOf = (signal: string) => {
+    const specs = ordered.flatMap(({ runs: own }) => own).flatMap((run) => run.monitor?.signals[signal] ?? []);
+    return specs.find((found) => found.better) ?? specs.at(0);
+  };
+  const options = [...counts].sort((a, b) => b[1] - a[1]).flatMap(([signal]): MainMetric[] => {
+    const found = signalOf(signal);
+    return found?.better && !found.labels ? [{ name: signal, label: found.label || signal, better: found.better }] : [];
+  });
+  const chosen = metric && counts.has(metric.name) ? metric : null;
+  const name = chosen?.name ?? [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   if (!name) return null;
-  const spec = ordered.flatMap(({ runs: own }) => own).map((run) => run.monitor?.signals[name]).find((signal) => signal?.better);
-  const better = spec?.better;
-  if (!spec || !better || spec.labels) return null;
+  const found = signalOf(name);
+  const better = chosen?.better ?? found?.better;
+  if (!found || !better || found.labels) return null;
+  const spec = { ...found, better };
 
   let label = name;
   const readings: Reading[] = [];
@@ -124,7 +135,7 @@ export function measureClimb(experiments: LocalExperiment[], runs: Run[]) {
     });
   });
   if (readings.length === 0) return null;
-  return { label, spec, better, readings, missing, total: ordered.length };
+  return { label: chosen?.label ?? label, spec, better, readings, missing, total: ordered.length, options, metric: metric ?? null };
 }
 
 type Climb = NonNullable<ReturnType<typeof measureClimb>>;
@@ -233,10 +244,12 @@ export function ExperimentsClimb({
   measured,
   onOpen,
   onOpenLogs,
+  onMetric,
 }: {
   measured: Climb;
   onOpen: (experiment: LocalExperiment, intent: TabOpenIntent) => void;
   onOpenLogs: (experiment: LocalExperiment, runId: string, intent: TabOpenIntent) => void;
+  onMetric: (metric: MainMetric | null) => void;
 }) {
   const { label, spec, better, readings, missing, total } = measured;
   const [axis, setAxis] = useState<Axis>("experiment");
@@ -399,7 +412,10 @@ export function ExperimentsClimb({
     <div className="absolute inset-0 flex flex-col bg-background">
       <div className="flex flex-col gap-3 px-5 pt-4 pb-1">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-1">
-          <h2 dir="auto" className="m-0 truncate text-base font-semibold text-text">{label}</h2>
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 dir="auto" className="m-0 truncate text-base font-semibold text-text">{label}</h2>
+            <MainMetricMenu metric={measured.metric} options={measured.options} onChange={onMetric} />
+          </div>
           <Choices
             label={m.experiments_climb_axis_choice()}
             value={axis}

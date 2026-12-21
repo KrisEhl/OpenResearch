@@ -18,7 +18,7 @@ import { chatSearchRanges } from "./chatSearch";
 
 import { useQuery } from "@tanstack/react-query";
 import { mutCancelRun, mutDeleteExperiment, mutSetExperimentArchived } from "./queries/projects";
-import { mutUpdateUiState } from "./queries/settings";
+import { mutUpdateProjectSettings, mutUpdateUiState } from "./queries/settings";
 import { mutDeleteChatSession, mutPatchChatSession } from "./queries/chat";
 
 import { useBlocker, useRouter, useRouterState } from "@tanstack/react-router";
@@ -427,7 +427,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     const mine = new Set(scopedExperiments.map((experiment) => experiment.id));
     return runs.filter((r) => mine.has(r.experimentId));
   }, [runs, scopedExperiments, effectiveScope]);
-  const climb = useMemo(() => measureClimb(experiments.filter((experiment) => !experiment.archived), runs), [experiments, runs]);
+  const climb = useMemo(() => measureClimb(experiments.filter((experiment) => !experiment.archived), runs, projectSettingsQuery.data?.mainMetric), [experiments, runs, projectSettingsQuery.data?.mainMetric]);
 
   const [tabHistory, setTabHistory] = useState<RightTab[]>([]);
   const [logSeek, setLogSeek] = useState<(LogSeek & { runId: string; visit: number }) | null>(null);
@@ -2391,6 +2391,9 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
                   {climb ? (
                     <ExperimentsClimb
                       measured={climb}
+                      onMetric={(metric) => {
+                        void mutUpdateProjectSettings.runAsHeadlessPromise(workspace, projectId, { mainMetric: metric }, {}).catch((error: unknown) => showAlert(errorText(error), "error"));
+                      }}
                       onOpen={(experiment, intent) => {
                         openExperimentTab(experiment.id, "overview", intent);
                       }}

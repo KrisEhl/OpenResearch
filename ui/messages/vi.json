@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "Thí nghiệm được hiển thị",
   "experiments_climb_col_status": "Trạng thái",
   "experiments_climb_not_run": "Chưa chạy",
-  "experiments_climb_result_unavailable": "Không có sẵn kết quả"
+  "experiments_climb_result_unavailable": "Không có sẵn kết quả",
+  "experiments_climb_metric_menu": "Chỉ số chính",
+  "experiments_climb_metric_auto": "Được báo cáo nhiều nhất",
+  "experiments_climb_metric_hint": "Sau khi bạn chọn, mỗi lần chạy mới phải báo cáo chỉ số đó trước tiên, nếu không orx sẽ từ chối khởi chạy."
 }

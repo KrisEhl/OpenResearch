@@ -84,6 +84,8 @@ export type BackendSpend = { backend: string; currency: string; dayMicros: numbe
 
 export type BackgroundTaskPath = { id: string; task: string };
 
+export type Better = "lower" | "higher";
+
 export type BugReportSettings = { linear: boolean };
 
 export type BuildNotes = { base: string; commits: string[] };
@@ -444,6 +446,8 @@ export type LookStarted = { lookId: number; state: LookState };
 
 export type LookState = "prepared" | "sent";
 
+export type MainMetric = { name: string; label: string; better: Better };
+
 export type ManageFileReq = { path: string; action: FileAction; newName?: string | null; sessionId?: string | null };
 
 export type ManagedFile = { ok: boolean; path: string };
@@ -656,9 +660,9 @@ export type ProjectRuns = { dashboardUrl?: string | null; project: string; runs:
 
 export type ProjectRunsQuery = { stages?: boolean; experiment?: string | null };
 
-export type ProjectSettings = { compute?: ComputeDefault | null; agent?: StoredAgentSelection | null; disabledLitSources?: string[] | null; slurm?: SlurmDefaults; k8sNamespace?: string | null };
+export type ProjectSettings = { compute?: ComputeDefault | null; agent?: StoredAgentSelection | null; disabledLitSources?: string[] | null; slurm?: SlurmDefaults; k8sNamespace?: string | null; mainMetric?: MainMetric | null };
 
-export type ProjectSettingsEdit = { compute?: ComputeDefault | null; agent?: StoredAgentSelectionReq | null; disabledLitSources?: string[] | null; slurm?: SlurmDefaults | null; k8sNamespace?: string | null };
+export type ProjectSettingsEdit = { compute?: ComputeDefault | null; agent?: StoredAgentSelectionReq | null; disabledLitSources?: string[] | null; slurm?: SlurmDefaults | null; k8sNamespace?: string | null; mainMetric?: MainMetric | null };
 
 export type ProjectView = { id: string; name: string; slug: string; githubOwner: string; githubRepo: string; githubSyncEnabled: boolean; baselineBranch: string; repoPath: string; runCommand?: string | null; paperId?: string | null; icon?: unknown; proposal?: string | null; createdAt: number; updatedAt: number; artifactsDir: string; filesDir: string; path: string; githubEnabled: boolean; scratch: boolean; unnamed: boolean; githubUrl?: string | null };
 

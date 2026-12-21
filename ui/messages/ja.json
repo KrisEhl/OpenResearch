@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "表示する実験",
   "experiments_climb_col_status": "状態",
   "experiments_climb_not_run": "未実行",
-  "experiments_climb_result_unavailable": "結果を取得できません"
+  "experiments_climb_result_unavailable": "結果を取得できません",
+  "experiments_climb_metric_menu": "主要指標",
+  "experiments_climb_metric_auto": "最も多く報告された指標",
+  "experiments_climb_metric_hint": "指標を選ぶと、新しい実行はすべて最初にその指標を報告する必要があり、そうでなければ orx は起動を拒否します。"
 }

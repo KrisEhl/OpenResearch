@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "آزمایش‌های نمایش‌داده‌شده",
   "experiments_climb_col_status": "وضعیت",
   "experiments_climb_not_run": "اجرا نشده",
-  "experiments_climb_result_unavailable": "نتیجه در دسترس نیست"
+  "experiments_climb_result_unavailable": "نتیجه در دسترس نیست",
+  "experiments_climb_metric_menu": "معیار اصلی",
+  "experiments_climb_metric_auto": "پرگزارش‌ترین",
+  "experiments_climb_metric_hint": "پس از انتخاب، هر اجرای جدید باید ابتدا آن را گزارش کند، وگرنه orx اجرا را رد می‌کند."
 }

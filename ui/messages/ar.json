@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "التجارب المعروضة",
   "experiments_climb_col_status": "الحالة",
   "experiments_climb_not_run": "لم تُشغَّل",
-  "experiments_climb_result_unavailable": "النتيجة غير متاحة"
+  "experiments_climb_result_unavailable": "النتيجة غير متاحة",
+  "experiments_climb_metric_menu": "المقياس الرئيسي",
+  "experiments_climb_metric_auto": "الأكثر تسجيلًا",
+  "experiments_climb_metric_hint": "بعد اختيار مقياس، يجب أن تسجّله كل تجربة جديدة أولًا، وإلا يرفض orx التشغيل."
 }

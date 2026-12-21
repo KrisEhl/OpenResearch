@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "Experiments shown",
   "experiments_climb_col_status": "Status",
   "experiments_climb_not_run": "Not run",
-  "experiments_climb_result_unavailable": "Result unavailable"
+  "experiments_climb_result_unavailable": "Result unavailable",
+  "experiments_climb_metric_menu": "Main metric",
+  "experiments_climb_metric_auto": "Most reported",
+  "experiments_climb_metric_hint": "Once you pick one, every new run must report it first, or orx refuses the launch."
 }

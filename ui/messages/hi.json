@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "दिखाए गए प्रयोग",
   "experiments_climb_col_status": "स्थिति",
   "experiments_climb_not_run": "नहीं चलाया गया",
-  "experiments_climb_result_unavailable": "परिणाम उपलब्ध नहीं"
+  "experiments_climb_result_unavailable": "परिणाम उपलब्ध नहीं",
+  "experiments_climb_metric_menu": "मुख्य मेट्रिक",
+  "experiments_climb_metric_auto": "सबसे अधिक रिपोर्ट किया गया",
+  "experiments_climb_metric_hint": "एक चुनने के बाद, हर नए रन को पहले इसे रिपोर्ट करना होगा, वरना orx लॉन्च को अस्वीकार कर देगा।"
 }

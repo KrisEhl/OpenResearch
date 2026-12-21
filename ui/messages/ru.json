@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "Показываемые эксперименты",
   "experiments_climb_col_status": "Статус",
   "experiments_climb_not_run": "Не запускался",
-  "experiments_climb_result_unavailable": "Результат недоступен"
+  "experiments_climb_result_unavailable": "Результат недоступен",
+  "experiments_climb_metric_menu": "Основная метрика",
+  "experiments_climb_metric_auto": "Самая частая",
+  "experiments_climb_metric_hint": "После выбора каждый новый запуск должен сообщать её первой, иначе orx откажет в запуске."
 }

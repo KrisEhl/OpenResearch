@@ -3161,5 +3161,8 @@
   "experiments_climb_list_choice": "显示的实验",
   "experiments_climb_col_status": "状态",
   "experiments_climb_not_run": "未运行",
-  "experiments_climb_result_unavailable": "结果不可用"
+  "experiments_climb_result_unavailable": "结果不可用",
+  "experiments_climb_metric_menu": "主要指标",
+  "experiments_climb_metric_auto": "报告最多的指标",
+  "experiments_climb_metric_hint": "选定后，每次新运行都必须首先报告该指标，否则 orx 会拒绝启动。"
 }
