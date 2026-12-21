@@ -34,17 +34,19 @@ test('the Progress pane charts each experiment against the best so far', async (
   const chart = page.getByRole('group', { name: 'Val loss by experiment' })
   await expect(chart).toBeVisible()
 
-  const choices = page.getByRole('group', { name: 'Experiments shown' })
-  await expect(page.getByRole('table', { name: 'Improvements' }).getByRole('button')).toHaveText(['Wider layers', 'Baseline'])
+  const list = page.getByRole('table', { name: 'Experiments shown' })
+  await expect(list.getByRole('button')).toHaveText(['Broken loader', 'Higher learning rate', 'Wider layers', 'Baseline'])
+  await expect(list.getByRole('row', { name: /Higher learning rate/ })).toContainText('Discarded')
+  await expect(list.getByRole('row', { name: /Wider layers/ })).toContainText('Kept')
 
   await chart.focus()
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Higher learning rate' })).toBeVisible()
   await page.getByRole('button', { name: 'Progress', exact: true }).click()
-  await choices.getByRole('button', { name: 'No result (1)' }).click()
-  const broken = page.getByRole('table', { name: 'No result (1)' }).getByRole('button', { name: 'Broken loader' })
+  const broken = list.getByRole('button', { name: 'Broken loader' })
   await broken.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Broken loader' }).getByText('marker broken').first()).toBeVisible()
+
 })
