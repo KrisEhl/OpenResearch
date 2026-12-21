@@ -2,7 +2,7 @@
 
 What this fork ([KrisEhl/OpenResearch](https://github.com/KrisEhl/OpenResearch)) changes on top of upstream [alphaXiv/OpenResearch](https://github.com/alphaXiv/OpenResearch), newest first. Each entry links the commit that carries it. All of it lives on `main`, which is what the installed app is built from.
 
-Base: upstream `main` at [`ba4bf94e`](https://github.com/alphaXiv/OpenResearch/commit/ba4bf94e) (2026-12-19).
+Base: upstream `main` at [`69ebeef2`](https://github.com/alphaXiv/OpenResearch/commit/69ebeef2) (2026-12-21).
 
 ## Running the fork
 
@@ -20,11 +20,18 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
+| 2026-12-21 | A run can require a Learned line on earlier experiments | [`a44516c0`](https://github.com/KrisEhl/OpenResearch/commit/a44516c0) |
 | 2026-12-19 | Model picker shows usage left per model | [`98eea9f8`](https://github.com/KrisEhl/OpenResearch/commit/98eea9f8) |
 | 2026-12-19 | Companion chats rejoin the sidebar once their swarm ends | [`75ffe202`](https://github.com/KrisEhl/OpenResearch/commit/75ffe202) |
 | 2026-12-19 | Queued agent switch no longer waits on the usage limit it escapes | [`161a1533`](https://github.com/KrisEhl/OpenResearch/commit/161a1533) |
 | 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
 | 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
+
+### A run can require a Learned line on earlier experiments
+
+Agents wrote down why they ran an experiment but rarely what it taught. With `requireLearnedSince` (a time in milliseconds) in `settings.json`, `orx exp run` refuses a chat that has an experiment created since then whose latest run finished and whose description has no `Learned:` line, and names the experiments to fix. Off unless the setting is present; there is no control for it in the app.
+
+Files: `crates/runs/src/learned.rs`, `crates/runs/src/commands/engine.rs`, `crates/runs/src/db/experiments.rs`, `crates/system/src/settings.rs`, `crates/chats/src/swarm.rs`, `agent-skills/orx-experiment-tree/references/notes.md`, `e2e/tests/learned-gate.spec.ts`.
 
 ### Model picker shows usage left per model
 
