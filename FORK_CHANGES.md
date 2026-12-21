@@ -16,6 +16,19 @@ ORX_EMBED_HOST_DIR=target/host-binaries bash scripts/build-macos-app.sh
 
 To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` over the installed app, `kill -USR2` the `up --app-window` server, wait for it to exit, SIGTERM its window process, and `open` the app. The new server must start within 5 minutes to adopt the agents the keepers hold.
 
+## Working on this fork
+
+- **Everything lives on `main`,** which is also what the installed app is built from. Branch for a change, then fast-forward `main`.
+- **Take upstream by merging, not rebasing,** so the commit links in this file stay valid. After a merge, update the "Base" line above.
+- **Every fork change gets a row and a section below,** in a `chore:` commit after the change's own commit, which it links.
+- **Never use "Update now" in Settings and never turn auto-update back on.** Either installs an upstream build over the fork.
+- **A fork store migration takes a number far above upstream's** (101 and up) and only creates its own tables. Diesel applies every migration the file lacks, whatever was applied before, so upstream's next ones still run. Once a fork migration has run, a build without it refuses to open the store, so the official app can no longer use this database.
+- **A change in what agents see or are refused goes behind a setting that is off by default.** The e2e suite and upstream's behaviour stay as they are, and the setting is the off switch.
+- **Before swapping a new build in,** move the installed app to a backup folder outside the repo, so the previous build can be put back.
+- **To try a command as an agent would without the app:** `node dev.ts`, then run `target/debug/orx` with `ORX_DATA_DIR`, `XDG_CONFIG_HOME` and `ORX_CACHE_DIR` pointing into `.dev/` as `dev.ts` sets them, and `ORX_CHAT_SESSION_ID` set to a chat created through `POST /api/chat/sessions`.
+- **The e2e suite needs Playwright's browser once:** `pnpm --dir e2e exec playwright install chromium-headless-shell`.
+- **Design notes for the research view** are in [RESEARCH_VIEW_REQUIREMENTS.md](RESEARCH_VIEW_REQUIREMENTS.md): what orx stores today, what the view needs, and what was decided.
+
 ## Changes
 
 | Date | Change | Commit |
