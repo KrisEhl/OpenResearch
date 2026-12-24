@@ -20,6 +20,8 @@ import { useQuery } from "@tanstack/react-query";
 import { mutCancelRun, mutDeleteExperiment, mutSetExperimentArchived } from "./queries/projects";
 import { mutUpdateProjectSettings, mutUpdateUiState } from "./queries/settings";
 import { mutDeleteChatSession, mutPatchChatSession } from "./queries/chat";
+import { LOCAL_PREFIX } from "./queries/chatState";
+import { EMPTY_COMPOSER_STASH } from "./composerStash";
 
 import { useBlocker, useRouter, useRouterState } from "@tanstack/react-router";
 import {
@@ -89,6 +91,8 @@ import {
   DEMO_MAIN_SESSION_ID,
   DEMO_OVERVIEW_ARTIFACT,
   isDemoProjectId,
+  RejectedResponseError,
+  UnconfirmedSendError,
   type FirstAction,
   type AgentSelection,
   type Project,
@@ -143,7 +147,7 @@ import { TabBody } from "./components/layout/TabBody";
 import { WorkspaceConnection } from "./components/WorkspaceConnection";
 import { useMachines } from "./machineSelection";
 import { useShell } from "./components/Shell";
-import { delegateModelLabel } from "./delegates";
+import { delegateModelLabel, mainChatId } from "./delegates";
 import { useModelName } from "./components/pickerAgents";
 import type { ChatSession, SwarmMember } from "./api";
 import { AgentShapeMark } from "./components/swarm/AgentShapeMark";
@@ -302,9 +306,10 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     rememberedProjectRef.current = projectId;
     rememberedSessionRef.current = null;
   }
-  const activeSessionId = destination?.kind === "task" ? destination.sessionId ?? null : rememberedSessionRef.current;
-  if (destination?.kind === "task") rememberedSessionRef.current = activeSessionId;
+  const routeSessionId = destination?.kind === "task" ? destination.sessionId ?? null : rememberedSessionRef.current;
   const sessionsQuery = useQuery(listChatSessionsQuery(projectId));
+  const activeSessionId = routeSessionId && (mainChatId(sessionsQuery.data ?? [], routeSessionId) ?? routeSessionId);
+  if (destination?.kind === "task") rememberedSessionRef.current = activeSessionId;
   const projectSwarmsQuery = useQuery(listProjectSwarmsQuery(projectId));
   const routeSwarmId = sessionsQuery.data?.find((session) => session.id === activeSessionId)?.swarmId;
   const routeSwarm = activeSessionId
@@ -357,6 +362,11 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     const { current } = navigationRef;
     if (current.projectId) void router.navigate({ href: taskLocation(current.projectId, current.activeSessionId, next), replace });
   }, [router]);
+  useEffect(() => {
+    if (destination?.kind !== "task" || !routeSessionId || routeSessionId === activeSessionId) return;
+    setActiveSwarmTabKey(null);
+    navigatePane(pane ?? { kind: "side", sessionId: routeSessionId }, true);
+  }, [destination?.kind, routeSessionId, activeSessionId, pane, navigatePane]);
   const setRightTab = useCallback((tab: RightTab) => {
     const next = tabPane(tab);
     navigatePane(next.kind === "file" ? { ...next, line: undefined } : next);
@@ -410,8 +420,9 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   const effectiveScope = activeSessionId && allExperimentsAttributed ? scope : "project";
   const scopedExperiments = useMemo(() => {
     if (effectiveScope !== "agent") return experiments;
-    return experiments.filter((experiment) => experiment.chatSessionId === activeSessionId);
-  }, [experiments, effectiveScope, activeSessionId]);
+    const sessions = sessionsQuery.data ?? [];
+    return experiments.filter(({ chatSessionId: owner }) => owner && (mainChatId(sessions, owner) ?? owner) === activeSessionId);
+  }, [experiments, effectiveScope, sessionsQuery.data, activeSessionId]);
   const visibleScopedExperiments = useMemo(
     () => scopedExperiments.filter((experiment) => showArchivedExperiments || !experiment.archived),
     [scopedExperiments, showArchivedExperiments],
@@ -1196,28 +1207,37 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     openSideTab(sessionId);
   }, [openSideTab]);
 
-  const openDelegate = useCallback((sessionId: string) => {
-    const session = sessionsQuery.data?.find((row) => row.id === sessionId);
-    const sideParentId = session?.sideParentSessionId;
-    if (session && !sideParentId) onActiveSessionChange(sessionId);
-    else if (sideParentId && sideParentId !== activeSessionId) {
+  const revealMainChat = useCallback(() => {
+    if (mobile) {
+      setActiveSwarmTabKey(null);
+      closePanel();
+    }
+    setPanelMax(false);
+    setComposerFocusNonce((nonce) => nonce + 1);
+  }, [mobile, closePanel]);
+
+  const openChat = useCallback((sessionId: string, owner = projectId) => {
+    const mainId = mainChatId(queryClient.getQueryData(listChatSessionsQuery(owner).queryKey) ?? [], sessionId);
+
+    if (sessionId === activeSessionId) revealMainChat();
+    else if (mainId === activeSessionId) focusSideTab(sessionId);
+    else if (!mainId || mainId === sessionId) onActiveSessionChange(sessionId, { projectId: owner });
+    else {
+      setActiveSwarmTabKey(null);
       setSideComposerFocusNonce((nonce) => nonce + 1);
       setPanelWidth((width) => Math.max(width, sideChatPanelWidth()));
-      void router.navigate({ href: taskLocation(projectId, sideParentId, { kind: "side", sessionId }) });
-    } else focusSideTab(sessionId);
-  }, [sessionsQuery.data, onActiveSessionChange, focusSideTab, projectId, activeSessionId, router, setPanelWidth]);
+      void router.navigate({ href: taskLocation(owner, mainId, { kind: "side", sessionId }) });
+    }
+  }, [queryClient, listChatSessionsQuery, projectId, activeSessionId, revealMainChat, focusSideTab, onActiveSessionChange, setPanelWidth, router]);
 
   const [requestedFocus, setRequestedFocus] = useState<FocusedMessage | null>(null);
   const focusedMessage = destination?.projectId === projectId ? requestedFocus : null;
   const openSearchHit = useCallback((hit: SearchHit, query: string) => {
-    const visible = hit.projectId === projectId && (hit.sessionId === activeSessionId
-      || typeof rightTab === "object" && "kind" in rightTab && rightTab.kind === "side" && rightTab.sessionId === hit.sessionId);
-    if (!visible) {
-      if (hit.projectId === projectId && sessionsQuery.data?.some((session) => session.id === hit.sessionId)) openDelegate(hit.sessionId);
-      else onActiveSessionChange(hit.sessionId, { projectId: hit.projectId });
-    }
+    const visible = hit.projectId === projectId && (hit.sessionId === activeSessionId ? !panelCoversChat
+      : !activeSwarmTab && typeof rightTab === "object" && "kind" in rightTab && rightTab.kind === "side" && rightTab.sessionId === hit.sessionId);
+    if (!visible) openChat(hit.sessionId, hit.projectId);
     setRequestedFocus({ sessionId: hit.sessionId, messageId: hit.messageId, nonce: Date.now(), query, partId: hit.partId ?? undefined, spawnPartId: hit.spawnPartId ?? undefined });
-  }, [projectId, activeSessionId, rightTab, sessionsQuery.data, openDelegate, onActiveSessionChange]);
+  }, [projectId, activeSessionId, panelCoversChat, activeSwarmTab, rightTab, openChat]);
   const clearSearch = useCallback(() => setRequestedFocus((current) => current?.query ? { ...current, query: undefined } : current), []);
   useLayoutEffect(() => {
     if (!focusedMessage?.query || typeof rightTab !== "object" || !("kind" in rightTab)) return;
@@ -1296,12 +1316,12 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   const openMessage = useCallback((cited: string) => {
     const missing = () => showAlert(m.chat_cited_message_missing(), "error");
     void citedMessage(cited).then(({ projectId: owner, sessionId, messageId }) => {
-      if (owner && owner !== projectId) onActiveSessionChange(sessionId, { projectId: owner });
-      else if (sessionsQuery.data?.some((session) => session.id === sessionId)) openDelegate(sessionId);
-      else { missing(); return; }
+      const here = !owner || owner === projectId;
+      if (here && !sessionsQuery.data?.some((session) => session.id === sessionId)) { missing(); return; }
+      openChat(sessionId, owner ?? undefined);
       setRequestedFocus({ sessionId, messageId, nonce: Date.now() });
     }, missing);
-  }, [projectId, sessionsQuery.data, openDelegate, onActiveSessionChange, citedMessage]);
+  }, [projectId, sessionsQuery.data, openChat, citedMessage]);
 
   const forgetSideTab = useCallback(
     (tab: SideChatViewDef) => {
@@ -1473,25 +1493,66 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
       return;
     }
     const scope = workspaceScope();
+    const { composers } = workspace;
+    const clientTurnId = `ct_${crypto.randomUUID()}`;
+    composers.begin({
+      id: clientTurnId,
+      key: parentSessionId,
+      sessionId: null,
+      stash: { ...EMPTY_COMPOSER_STASH, draft: `/side ${question}` },
+    }, { ...composers.stashOf(parentSessionId), draft: "" });
     let session;
     try {
       session = await openSideChat(parentSessionId);
     } catch (error) {
-      showAlert(m.side_chat_open_failed({ error: errorText(error) }), "error");
+      const returned = composers.fail(clientTurnId, error instanceof RejectedResponseError ? "refused" : "unconfirmed", errorText(error));
+      if (returned) showAlert(m.side_chat_open_failed({ error: errorText(error) }), "error");
       return;
     }
-    if (!isCurrentScope(scope) || deletedSessionIds.has(session.id) || deletedSessionIds.has(parentSessionId)) return;
-    setScopedQueryData(listChatSessionsQuery(session.projectId).queryKey, (current) =>
-      current && [session, ...current.filter((row) => row.id !== session.id)]);
-    if (navigationRef.current.activeSessionId === parentSessionId) focusSideTab(session.id);
-    if (!question) return;
+    const { id: sessionId, projectId } = session;
+    const active = () => isCurrentScope(scope) && !deletedSessionIds.has(sessionId) && !deletedSessionIds.has(parentSessionId);
+    if (!active()) return;
+    composers.update(clientTurnId, {
+      key: `side:${sessionId}`,
+      sessionId,
+      stash: { ...EMPTY_COMPOSER_STASH, draft: question },
+    });
+    setScopedQueryData(listChatSessionsQuery(projectId).queryKey, (current) =>
+      current && [session, ...current.filter((row) => row.id !== sessionId)]);
+    if (navigationRef.current.activeSessionId === parentSessionId) focusSideTab(sessionId);
+
+    const messageId = `${LOCAL_PREFIX}${clientTurnId}`;
     try {
-      await queryClient.fetchQuery(getChatMessagesQuery(session.id));
-      await sendChatMessage(session.id, question);
+      await queryClient.fetchQuery(getChatMessagesQuery(sessionId));
+      if (!active()) return;
+      workspace.chat.dispatchChat(projectId, {
+        type: "optimisticUser", sessionId, id: messageId, text: question, attachments: [], annotations: [],
+      });
+      const response = await sendChatMessage(sessionId, question, clientTurnId);
+      composers.settle(clientTurnId);
+      if (!active()) return;
+      const refresh = "turn" in response && (response.turn.queued || response.turn.existing);
+      workspace.chat.dispatchChat(projectId, { type: refresh ? "removeLocal" : "confirmLocal", sessionId, messageId });
+      if (refresh) await refreshChatMessages(sessionId).catch(() => {});
     } catch (error) {
-      showAlert(errorText(error), "error");
+      if (!active()) return;
+      const unconfirmed = error instanceof UnconfirmedSendError;
+      const accepted = unconfirmed && await workspace.api.awaitChatSubmission(sessionId, clientTurnId, active);
+      if (accepted === undefined) return;
+      if (accepted) {
+        composers.settle(clientTurnId);
+        workspace.chat.dispatchChat(projectId, { type: "confirmLocal", sessionId, messageId });
+        await refreshChatMessages(sessionId).catch(() => {});
+        if (!active()) return;
+      }
+      workspace.chat.dispatchChat(projectId, { type: "removeLocal", sessionId, messageId });
+      if (accepted) return;
+
+      if (composers.fail(clientTurnId, unconfirmed ? "unconfirmed" : "refused", errorText(error))) {
+        workspace.chat.dispatchChat(projectId, { type: "localError", sessionId, text: m.chat_message_not_sent({ error: errorText(error) }) });
+      }
     }
-  }, [focusSideTab, workspaceScope, openSideChat, isCurrentScope, deletedSessionIds, setScopedQueryData, listChatSessionsQuery, queryClient, getChatMessagesQuery, sendChatMessage]);
+  }, [focusSideTab, workspaceScope, openSideChat, isCurrentScope, deletedSessionIds, setScopedQueryData, listChatSessionsQuery, queryClient, getChatMessagesQuery, sendChatMessage, workspace, refreshChatMessages]);
 
   const closeSideTab = forgetSideTab;
 
@@ -2189,7 +2250,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
               onInspectMember: openSwarmMember,
             } : null}
             composerLeading={activeSwarmDetail && <DirectorCheckinBar key={activeSwarmDetail.swarm.id} detail={activeSwarmDetail} />}
-            onOpenDelegate={openDelegate}
+            onOpenDelegate={openChat}
             onRunSetup={runtime.kind === "ssh" ? undefined : runSetup}
             composerFocusNonce={composerFocusNonce}
             runtime={runtime}
@@ -2304,18 +2365,13 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
                   onOpenDirector={focusDirectorPost}
                   onOpenQuestion={(questionId) => {
                     const swarmId = shownSwarm.detail.swarm.id;
-                    if (mobile) {
-                      setActiveSwarmTabKey(null);
-                      closePanel();
-                    }
-                    if (panelMax) setPanelMax(false);
+                    revealMainChat();
                     setSwarmQuestionsState((prev) => ({
                       swarmId,
                       hidden: false,
                       focusId: questionId,
                       focusNonce: (prev?.focusNonce ?? 0) + 1,
                     }));
-                    setComposerFocusNonce((nonce) => nonce + 1);
                   }}
                 />
               </TabBody>
@@ -2354,7 +2410,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
                     runtime={runtime}
                     activeSessionId={activeSwarmTab.member.sessionId}
                     onOpenSideChat={(parentSessionId, question) => void startSideChat(parentSessionId, question)}
-                    onOpenDelegate={openDelegate}
+                    onOpenDelegate={openChat}
                     onActiveSessionChange={onActiveSessionChange}
                     preferredAgent={uiState.preferredAgent}
                     onPreferredAgentChange={persistPreferredAgent}
@@ -2388,7 +2444,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
               </TabBody>
             ) : rightTab === "findings" ? (
               <TabBody>
-                <FindingsTab key={activeProject.id} projectId={activeProject.id} onOpenFile={openArtifactFileTab} onAnswer={activeSessionId ? (text) => sendChatMessage(activeSessionId, text).then(() => undefined) : undefined} />
+                <FindingsTab key={activeProject.id} projectId={activeProject.id} onOpenFile={openArtifactFileTab} onAnswer={activeSessionId ? (text) => sendChatMessage(activeSessionId, text, `ct_${crypto.randomUUID()}`).then(() => undefined) : undefined} />
               </TabBody>
             ) : rightTab === "experiments" ? (
               <TabBody>
@@ -2693,7 +2749,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
                       onLaunchSwarm={launchSwarm}
                       onSwarmStarted={openStartedSwarm}
                       pendingSwarmSourceSessionId={pendingSwarm?.sourceSessionId ?? null}
-                      onOpenDelegate={openDelegate}
+                      onOpenDelegate={openChat}
                       onActiveSessionChange={(sessionId, options) => {
                         if (sideTab.sessionId === null && sessionId !== null) {
                           const session = queryClient.getQueryData(listChatSessionsQuery(projectId).queryKey)

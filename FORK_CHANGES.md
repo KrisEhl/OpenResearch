@@ -2,7 +2,7 @@
 
 What this fork ([KrisEhl/OpenResearch](https://github.com/KrisEhl/OpenResearch)) changes on top of upstream [alphaXiv/OpenResearch](https://github.com/alphaXiv/OpenResearch), newest first. Each entry links the commit that carries it. All of it lives on `main`, which is what the installed app is built from.
 
-Base: upstream `main` at [`69ebeef2`](https://github.com/alphaXiv/OpenResearch/commit/69ebeef2) (2026-12-21).
+Base: upstream `main` at [`86e2724f`](https://github.com/alphaXiv/OpenResearch/commit/86e2724f) (2026-12-24, v0.3.0).
 
 ## Running the fork
 
@@ -48,7 +48,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 The Progress chart drew whichever headline most experiments shared. A menu on the chart title now picks the project's main metric from the headlines its runs report; it is saved as `mainMetric` in the project's settings. The chart and list then use it, and `orx exp run` refuses an experiment whose view does not lead with that signal, naming the lines to add. Off until a metric is picked. A child experiment inherits its parent's view.
 
-Files: `crates/runs/src/main_metric.rs`, `crates/runs/src/commands/engine.rs`, `crates/projects/src/db/projects.rs`, `crates/projects/src/routes/settings.rs`, `ui/src/components/MainMetricMenu.tsx`, `ui/src/components/ExperimentsClimb.tsx`, `ui/src/App.tsx`, `agent-skills/orx-experiment-runs/references/view.md`, `e2e/tests/progress-chart.spec.ts`.
+Files: `crates/runs/src/main_metric.rs`, `crates/runs/src/commands/engine.rs`, `crates/projects/src/db/projects.rs`, `crates/projects/src/routes/settings.rs`, `ui/src/components/MainMetricMenu.tsx`, `ui/src/components/ExperimentsClimb.tsx`, `ui/src/App.tsx`, `shipped-prompts/skills/orx-experiment-runs/references/view.md`, `e2e/tests/progress-chart.spec.ts`.
 
 ### Progress tab lists every experiment
 
@@ -66,7 +66,7 @@ Files: `ui/src/App.tsx`, `ui/src/components/WorkspaceTools.tsx`, `ui/src/compone
 
 Agents wrote down why they ran an experiment but rarely what it taught. With `requireLearnedSince` (a time in milliseconds) in `settings.json`, `orx exp run` refuses a chat that has an experiment created since then whose latest run finished and whose description has no `Learned:` line, and names the experiments to fix. Off unless the setting is present; there is no control for it in the app.
 
-Files: `crates/runs/src/learned.rs`, `crates/runs/src/commands/engine.rs`, `crates/runs/src/db/experiments.rs`, `crates/system/src/settings.rs`, `crates/chats/src/swarm.rs`, `agent-skills/orx-experiment-tree/references/notes.md`, `e2e/tests/learned-gate.spec.ts`.
+Files: `crates/runs/src/learned.rs`, `crates/runs/src/commands/engine.rs`, `crates/runs/src/db/experiments.rs`, `crates/system/src/settings.rs`, `crates/chats/src/swarm.rs`, `shipped-prompts/ORX_SYSTEM_PROMPT.md`, `e2e/tests/learned-gate.spec.ts`.
 
 ### Model picker shows usage left per model
 
@@ -78,7 +78,7 @@ Files: `ui/src/components/Usage.tsx` (`modelWindow`), `ui/src/components/ModelPi
 
 A swarm's companion chat was hidden from Inbox and Working for good, even after the swarm completed or stopped. It is now hidden only while its swarm is running or paused, and the sidebar refreshes when a swarm's status changes.
 
-Files: `crates/chats/src/db/swarm.rs` (`ACTIVE_SWARM`), `crates/chats/src/db/tables.rs`, `crates/chats/src/commands/mod.rs`, `src/commands/up/sidebar.rs`, `ui/src/components/Shell.tsx`.
+Files: `crates/chats/src/db/swarm.rs` (`ACTIVE_SWARM`), `crates/chats/src/db/tables.rs`, `crates/chats/src/commands/mod.rs`, `crates/orx/src/commands/up/sidebar.rs`, `ui/src/components/Shell.tsx`.
 
 ### Queued agent switch no longer waits on the usage limit it escapes
 
@@ -90,10 +90,10 @@ Files: `crates/chats/src/usage_hold.rs`.
 
 The Usage panel shows Google Antigravity's quota windows (5-hour and weekly, per model group) as percentages, read from `agy usage --json`, instead of only dollars spent.
 
-Files: `crates/agents-antigravity/src/account.rs`, `src/lib.rs`, `src/process.rs`, `Cargo.toml`.
+Upstream shipped the same feature in v0.3.0 ([#1521](https://github.com/alphaXiv/OpenResearch/pull/1521)). Since the merge of `86e2724f` the fork uses upstream's code in `crates/agents-antigravity/` and carries no change of its own here.
 
 ### SSH runs keep their host awake
 
 `orx-host` starts SSH runs with `--keep-awake`, as local runs already were, so a remote doesn't idle-sleep in the middle of a run.
 
-Files: `crates/orx-host/src/server.rs`, `arc/experiments.md`.
+Files: `crates/orx-host/src/server.rs`.

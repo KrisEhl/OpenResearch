@@ -16,7 +16,7 @@ use agents_contract::{
     SessionHost, SessionRef, SkillPaths, TurnHost, TurnInput,
 };
 use agents_contract::{Adoption, CompactOutcome, OneShot, OneShotReply, ResumeAction, TurnResult};
-pub use driver::{invocation_sample_id, normalize_tool, without_hook_notice};
+pub use driver::{invocation_sample_id, normalize_tool, proposed_plan, without_hook_notice};
 use process::SPEC;
 pub use process::{approvals_path, stop_error_path, COPY};
 use system::error::{anyhow, Result};
@@ -29,20 +29,20 @@ impl Account for Antigravity {
         process::agy_candidates()
     }
 
-    async fn detect(&self, input: &DetectInput) -> Option<HarnessInfo> {
-        account::detect_at(
-            HarnessInfo::new(SPEC.id.clone(), SPEC.name.as_ref()),
-            input.snapshot,
-        )
-        .await
-    }
-
     async fn read_plan(
         &self,
         account: &agents_contract::usage::Reader,
         _home: Option<PathBuf>,
     ) -> agents_contract::usage::Read {
         account::read_plan(&account.bin).await
+    }
+
+    async fn detect(&self, input: &DetectInput) -> Option<HarnessInfo> {
+        account::detect_at(
+            HarnessInfo::new(SPEC.id.clone(), SPEC.name.as_ref()),
+            input.snapshot,
+        )
+        .await
     }
 
     fn login_completed(&self) -> Option<fn(&str) -> bool> {

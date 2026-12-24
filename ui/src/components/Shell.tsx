@@ -33,6 +33,7 @@ import { SidebarHostRow } from "./SidebarHostRow";
 import { SidebarProjectFilter } from "./SidebarProjectFilter";
 import { StatusStrip } from "./StatusStrip";
 import { UpdateBanner, useUpdateStatus } from "./UpdateBanner";
+import { canUpdate } from "./WorkspaceConnection";
 import { Button, IconButton, showAlert, Spinner, Tooltip } from "./ui";
 import {
   MachineStatusRow,
@@ -724,7 +725,7 @@ function Sidebar({
   const listedChats = (listed: readonly ChatSession[], archived: boolean | null, machine: SidebarMachine | null = null): InboxChat[] => {
     const byId = new Map(listed.map((session) => [session.id, session]));
     const selected = (machine?.id ?? "local") === openRoute.machine ? openSession : undefined;
-    if (selected && !selected.delegate && !byId.has(selected.id) && (archived === null || selected.archived === archived)) byId.set(selected.id, selected);
+    if (selected && sidebarListed(selected) && !byId.has(selected.id) && (archived === null || selected.archived === archived)) byId.set(selected.id, selected);
     const deleted = (machine?.workspace ?? workspace).deletedSessionIds;
     const projects = machine?.projects ?? sidebarProjects;
     const shown = (session: ChatSession) => !deleted.has(session.id) && (!filteredProject || session.projectId === filteredProject.id);
@@ -853,7 +854,7 @@ function Sidebar({
 
     for (const host of filteredProject ? [] : visibleHosts) {
       const session = hostSession(host);
-      if (session && usable(session.status)) continue;
+      if (session && usable(session.status) && !canUpdate(session)) continue;
       const machine = sidebarMachines.find((item) => item.id === session?.id);
       sidebarRows.push({ kind: "host", host, session, workspace: machine?.workspace ?? null, collapsed: true });
     }
