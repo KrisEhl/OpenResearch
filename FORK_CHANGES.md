@@ -34,6 +34,15 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
+| 2026-12-24 | Merged upstream v0.3.0 | [`46cf9b45`](https://github.com/KrisEhl/OpenResearch/commit/46cf9b45) |
+| 2026-12-22 | Every table in a tab sorts and resizes | [`56015a23`](https://github.com/KrisEhl/OpenResearch/commit/56015a23) |
+| 2026-12-22 | Progress chart zooms by value and remembers its view | [`56015a23`](https://github.com/KrisEhl/OpenResearch/commit/56015a23) |
+| 2026-12-22 | Side panel tabs can be reordered | [`112bdefb`](https://github.com/KrisEhl/OpenResearch/commit/112bdefb) |
+| 2026-12-22 | Shortcut steps through working chats and the inbox | [`112bdefb`](https://github.com/KrisEhl/OpenResearch/commit/112bdefb) |
+| 2026-12-21 | Cost tab shows where agent work goes | [`112bdefb`](https://github.com/KrisEhl/OpenResearch/commit/112bdefb) |
+| 2026-12-21 | orx logs every command, retry and tool time | [`112bdefb`](https://github.com/KrisEhl/OpenResearch/commit/112bdefb) |
+| 2026-12-21 | A run can require a clean research record | [`112bdefb`](https://github.com/KrisEhl/OpenResearch/commit/112bdefb) |
+| 2026-12-21 | Findings tab over a project's research record | [`112bdefb`](https://github.com/KrisEhl/OpenResearch/commit/112bdefb) |
 | 2026-12-21 | A project can name its main metric | [`586a3d16`](https://github.com/KrisEhl/OpenResearch/commit/586a3d16) |
 | 2026-12-21 | Progress tab lists every experiment | [`539cc127`](https://github.com/KrisEhl/OpenResearch/commit/539cc127) |
 | 2026-12-21 | Side panel hides, Settings closes | [`1382d8ab`](https://github.com/KrisEhl/OpenResearch/commit/1382d8ab) |
@@ -43,6 +52,58 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 | 2026-12-19 | Queued agent switch no longer waits on the usage limit it escapes | [`161a1533`](https://github.com/KrisEhl/OpenResearch/commit/161a1533) |
 | 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
 | 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
+
+### Cost tab shows where agent work goes
+
+A per-project tab (Cmd+Shift+K) built only from what orx already stores: turns, failures, retries, time and tokens (in, cached, not cached, out) by who started the turn, by chat and by model; the turns spent keeping the research record, writing status notes or hitting a refused launch; tool calls and `orx` commands with their timing; and the latest failures with their error text. Agents supply nothing and nothing leaves the machine. The tab's open state lives in localStorage, because the saved tab kinds are a shipped contract.
+
+Files: `crates/orx/src/commands/up/cost.rs`, `crates/turns/src/db/cost.rs`, `ui/src/components/CostTab.tsx`, `ui/src/api.ts`, `ui/src/workspaceState.ts`, `ui/src/workspaceTabs.ts`, `e2e/tests/findings.spec.ts`.
+
+### orx logs every command, retry and tool time
+
+Each `orx` command run from a chat is appended to `<data dir>/cost-log/YYYY-MM.jsonl` with its name, duration, outcome and error text; arguments are left out because they can hold secrets. Each retry of a turn is logged there with its reason, which the store drops once the turn recovers. Tool calls carry `startedAt` and `endedAt`, stamped when orx saves the message. The log is a file and not a store table on purpose: a build refuses a store with a migration it does not know, which would lock the official app and older fork builds out of the data.
+
+Files: `crates/system/src/cost_log.rs`, `crates/orx/src/main.rs`, `crates/turns/src/ctx.rs`, `crates/agents-contract/src/transcript.rs`.
+
+### A run can require a clean research record
+
+With `requireResearchRecord: true` in settings, a chat cannot launch a run while the project's `research.md` is missing or has problems. The refusal lists each problem and names `orx research check`, which prints the same list. Off by default.
+
+Files: `crates/projects/src/research.rs`, `crates/runs/src/commands/engine.rs`, `crates/system/src/settings.rs`, `crates/orx/src/commands/research.rs`, `e2e/tests/findings.spec.ts`.
+
+### Findings tab over a project's research record
+
+Agents keep `research.md` at the top of a project's artifacts in a fixed format: goal, what we are doing, where we stand, results, questions for the user, assumptions, findings with what they rest on and what they replaced, next steps, sources and search terms. The Findings tab (Cmd+Shift+D) shows it, flags what is missing or out of date, and lets the user answer a waiting question, which is sent to the open chat. `RESEARCH_VIEW_REQUIREMENTS.md` has the reasoning and what is not built.
+
+Files: `crates/projects/src/research.rs`, `crates/projects/src/routes/research.rs`, `ui/src/components/FindingsTab.tsx`, `shipped-prompts/skills/orx-research-record/SKILL.md`, `shipped-prompts/ORX_SYSTEM_PROMPT.md`, `e2e/tests/findings.spec.ts`.
+
+### Merged upstream v0.3.0
+
+Upstream `main` up to `86e2724f`, which moved the CLI from `src/` to `crates/orx/`, the agent skills to `shipped-prompts/skills/` and the system prompt to `shipped-prompts/ORX_SYSTEM_PROMPT.md`, and deleted `arc/`. `orx research` now has upstream's `start` and `stop` beside the fork's `check`. The fork's Antigravity usage code is replaced by upstream's. The fork's lines on the research record and on `Learned:` moved into the shipped system prompt.
+
+### Every table in a tab sorts and resizes
+
+The Progress list, the tables in a run's report and the CSV viewer share one table: click a column name to sort (again to reverse, a third time for the original order), drag a column's edge to resize it, double-click the edge to reset. Sort and widths are remembered per table on this machine. A cell whose text is cut off shows it in full on hover. The two-row strip preview of a run table has neither.
+
+Files: `ui/src/components/ui/DataTable.tsx`, `ui/src/stored.ts`, `ui/src/overflowTips.ts`, `ui/src/components/ExperimentsClimb.tsx`, `ui/src/components/run/blocks/Table.tsx`, `ui/src/components/CsvTable.tsx`, `e2e/tests/run-monitor.spec.ts`, `e2e/tests/progress-chart.spec.ts`.
+
+### Progress chart zooms by value and remembers its view
+
+Dragging up or down on the Progress chart zooms the value axis, as dragging sideways zooms the experiment axis. Cmd+Z undoes the last zoom. The zoom and the Experiment or Time choice are remembered on this machine.
+
+Files: `ui/src/components/ExperimentsClimb.tsx`.
+
+### Side panel tabs can be reordered
+
+Drag a tab in the side panel to move it, or press Cmd+Option+Shift+Left/Right on a focused tab. The order is saved with the chat's workspace. A file tab opened as a preview stays first.
+
+Files: `ui/src/App.tsx`, `ui/src/workspaceTabs.ts`.
+
+### Shortcut steps through working chats and the inbox
+
+Cmd+Option+Down and Up open the next and previous chat in the sidebar: the working chats first, then the inbox. With chats grouped by project, or a project filter on, it follows the listed order. Both are in the app menu. Cmd+Option+Left/Right still switch side panel tabs.
+
+Files: `ui/src/hotkeys.ts`, `ui/src/appMenu.ts`, `ui/src/components/Shell.tsx`, `e2e/tests/working-chats.spec.ts`.
 
 ### A project can name its main metric
 
