@@ -249,6 +249,8 @@ fn with_children(spawn: &WirePart, children: Vec<WirePart>, running: bool) -> Wi
         output: None,
         error: None,
         title: None,
+        started_at: None,
+        ended_at: None,
     });
     state.status = if running { "running" } else { "completed" }.into();
     state.output = None;

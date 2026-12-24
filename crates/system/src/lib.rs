@@ -1,6 +1,7 @@
 mod bash;
 pub mod clock;
 mod config;
+pub mod cost_log;
 mod data_dir;
 mod editors;
 pub mod error;

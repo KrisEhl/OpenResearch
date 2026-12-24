@@ -601,6 +601,8 @@ commands![
     super::git_settings::GetProjectDefaults,
     projects::routes::files::GetProjectFile,
     super::publish::GetProjectLink,
+    super::cost::GetProjectCost,
+    projects::routes::research::GetProjectResearch,
     projects::routes::settings::GetProjectSettings,
     super::ui_state::GetProjectUiState,
     super::network::GetPublicNetwork,

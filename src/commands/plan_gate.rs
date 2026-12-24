@@ -29,6 +29,7 @@ const WHOLE_VERB_READS: &[&str] = &[
     "version",
     "feedback",
     "milestone",
+    "research",
 ];
 
 pub fn readonly_orx(tokens: &[&str], stage: &str) -> bool {

@@ -51,7 +51,7 @@ import {
   type ContentTab,
   rightTabKey,
   withoutTab,
-  isPresent,
+  orderedTabs,
   type RightPaneSessionState,
   initialRightPaneSessionState,
   tabPane,
@@ -71,6 +71,8 @@ import {
   FileCode,
   Filter,
   FlaskConical,
+  Gauge,
+  Lightbulb,
   FolderOpen,
   GitBranch,
   Maximize2,
@@ -110,6 +112,8 @@ import { SubagentTab } from "./components/SubagentTab";
 import { CodeTab, type CodeView } from "./components/CodeTab";
 import { WorktreeTab, type WorktreeView } from "./components/WorktreeTab";
 import { ArtifactsTab, findArtifactEntry } from "./components/ArtifactsTab";
+import { CostTab } from "./components/CostTab";
+import { FindingsTab } from "./components/FindingsTab";
 import { ClosableTab } from "./components/ClosableTab";
 import { TabStrip } from "./components/TabStrip";
 import type { LogSeek } from "./logWindow";
@@ -436,6 +440,8 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   const [experimentsTabOpen, setExperimentsTabOpen] = useState(false);
   const [filesTabOpen, setFilesTabOpen] = useState(false);
   const [artifactsTabOpen, setArtifactsTabOpen] = useState(false);
+  const [findingsTabOpen, setFindingsTabOpen] = useState(false);
+  const [costTabOpen, setCostTabOpen] = useState(false);
   const [terminalTabOpen, setTerminalTabOpen] = useState(false);
   const [terminalId, setTerminalId] = useState<string | null>(null);
   const [terminalStartedFor, setTerminalStartedFor] = useState<string | null>(null);
@@ -466,7 +472,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   };
   const [sideTabs, setSideTabs] = useState<SideChatViewDef[]>([]);
   const [codeTabs, setCodeTabs] = useState<CodeTabDef[]>([]);
-  const [contentTabOrder, setContentTabOrderState] = useState<string[]>([]);
+  const [tabOrder, setTabOrderState] = useState<string[]>([]);
   const [previewTab, setPreviewTabState] = useState<RightTab | null>(null);
   const [filesView, setFilesView] = useState<WorktreeView>("files");
   const [filesToggled, setFilesToggled] = useState<ReadonlySet<string>>(new Set());
@@ -503,14 +509,16 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   activeSessionIdRef.current = activeSessionId;
   const tabHistoryRef = useRef(tabHistory);
   tabHistoryRef.current = tabHistory;
-  const contentTabOrderRef = useRef(contentTabOrder);
-  contentTabOrderRef.current = contentTabOrder;
+  const tabOrderRef = useRef(tabOrder);
+  const [tabDrag, setTabDrag] = useState<{ key: string; order: string[] } | null>(null);
+  const movableKeysRef = useRef<string[]>([]);
+  tabOrderRef.current = tabOrder;
   const previewTabRef = useRef<RightTab | null>(null);
 
-  const setContentTabOrder = useCallback((order: readonly string[]) => {
+  const setTabOrder = useCallback((order: readonly string[]) => {
     const next = [...order];
-    contentTabOrderRef.current = next;
-    setContentTabOrderState(next);
+    tabOrderRef.current = next;
+    setTabOrderState(next);
   }, []);
 
   const setPreviewTab = useCallback((tab: RightTab | null) => {
@@ -562,7 +570,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     const outgoing = previewTabRef.current;
     const transition = openTab(
       {
-        order: contentTabOrderRef.current,
+        order: tabOrderRef.current,
         previewKey: outgoing ? rightTabKey(outgoing) : null,
       },
       key,
@@ -576,7 +584,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     ) {
       retireRightTab(outgoing);
     }
-    setContentTabOrder(transition.order);
+    setTabOrder(transition.order);
     if (transition.previewKey === null) setPreviewTab(null);
     else if (transition.previewKey === key) setPreviewTab(persistentRightTab(tab));
 
@@ -587,7 +595,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     tabHistoryRef.current = next;
     setTabHistory(next);
     navigatePane(tabPane(tab, runId));
-  }, [retireRightTab, setContentTabOrder, setPreviewTab, navigatePane]);
+  }, [retireRightTab, setTabOrder, setPreviewTab, navigatePane]);
 
   const promoteRightTab = useCallback((tab: RightTab) => {
     const { current } = previewTabRef;
@@ -610,13 +618,13 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     if (preview && rightTabKey(preview) === key) setPreviewTab(null);
     const contentState = closeTab(
       {
-        order: contentTabOrderRef.current,
+        order: tabOrderRef.current,
         previewKey: preview ? rightTabKey(preview) : null,
       },
       key,
       tabHistoryRef.current.map(rightTabKey),
     );
-    setContentTabOrder(contentState.order);
+    setTabOrder(contentState.order);
     const next = tabHistoryRef.current.filter((item) => rightTabKey(item) !== key);
     tabHistoryRef.current = next;
     setTabHistory(next);
@@ -635,12 +643,14 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
       closePanel();
       setPanelMax(false);
     }
-  }, [setContentTabOrder, setPreviewTab, setRightTab, closePanel]);
+  }, [setTabOrder, setPreviewTab, setRightTab, closePanel]);
 
   const rightPaneState = useMemo<RightPaneSessionState>(() => ({
     rightTab: persistentRightTab(rightTab),
     tabHistory,
     experimentsTabOpen,
+    findingsTabOpen,
+    costTabOpen,
     filesTabOpen,
     artifactsTabOpen,
     terminalTabOpen,
@@ -651,7 +661,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     subagentTabs,
     sideTabs,
     codeTabs,
-    contentTabOrder,
+    tabOrder,
     previewTab,
     filesView,
     filesToggled,
@@ -659,7 +669,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     scope,
     panelOpen,
     panelMax,
-  }), [rightTab, tabHistory, experimentsTabOpen, filesTabOpen, artifactsTabOpen, terminalTabOpen, terminalId, expTabs, fileTabs, planTabs, subagentTabs, sideTabs, codeTabs, contentTabOrder, previewTab, filesView, filesToggled, selectedRunId, scope, panelOpen, panelMax]);
+  }), [rightTab, tabHistory, experimentsTabOpen, findingsTabOpen, costTabOpen, filesTabOpen, artifactsTabOpen, terminalTabOpen, terminalId, expTabs, fileTabs, planTabs, subagentTabs, sideTabs, codeTabs, tabOrder, previewTab, filesView, filesToggled, selectedRunId, scope, panelOpen, panelMax]);
   currentRightPaneStateRef.current = rightPaneState;
   const getFileScroll = useCallback(() => Object.fromEntries(fileScrollPositionsRef.current), []);
   const scrollSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -674,6 +684,8 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     setExperimentsTabOpen(state.experimentsTabOpen);
     setFilesTabOpen(state.filesTabOpen);
     setArtifactsTabOpen(state.artifactsTabOpen);
+    setFindingsTabOpen(state.findingsTabOpen);
+    setCostTabOpen(state.costTabOpen);
     setTerminalTabOpen(state.terminalTabOpen);
     setTerminalId(state.terminalId);
     setExpTabs(state.expTabs);
@@ -682,7 +694,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     setSubagentTabs(state.subagentTabs);
     setSideTabs(state.sideTabs);
     setCodeTabs(state.codeTabs);
-    setContentTabOrder(state.contentTabOrder);
+    setTabOrder(state.tabOrder);
     setPreviewTab(state.previewTab);
     setFilesView(state.filesView);
     setFilesToggled(state.filesToggled);
@@ -698,7 +710,7 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
       const key = fileScrollKey(current.projectId, current.activeSessionId, tab);
       if (!intentionalFilesRef.current.has(key)) restoredFilesRef.current.add(key);
     }
-  }, [setContentTabOrder, setPreviewTab]);
+  }, [setTabOrder, setPreviewTab]);
   const { ready: workspaceReady, loaded: workspaceLoaded, error: workspaceError, retry: retryWorkspace, capture: captureWorkspace, workspace: workspaceRef } = useProjectWorkspace({
     projectId: uiState && sessions !== null && (destination?.kind !== "task" || !activeSessionId || sessions.includes(activeSessionId)) ? projectId : null, taskKey: activeSessionId ?? "new", location: location.href, pane,
     isTask: destination?.kind === "task", firstDemoOpen: uiState?.tourCompleted === false, state: rightPaneState,
@@ -870,6 +882,16 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   const openArtifactsTab = useCallback(() => {
     setArtifactsTabOpen(true);
     selectRightTab("artifacts");
+  }, [selectRightTab]);
+
+  const openFindingsTab = useCallback(() => {
+    setFindingsTabOpen(true);
+    selectRightTab("findings");
+  }, [selectRightTab]);
+
+  const openCostTab = useCallback(() => {
+    setCostTabOpen(true);
+    selectRightTab("cost");
   }, [selectRightTab]);
 
   const openTerminalTab = useCallback(() => {
@@ -1597,8 +1619,10 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   }, [terminalId, endTerminal]);
 
   const closeHomeTab = useCallback(
-    (tab: "experiments" | "files" | "artifacts" | "terminal") => {
+    (tab: "experiments" | "files" | "artifacts" | "terminal" | "findings" | "cost") => {
       if (tab === "experiments") setExperimentsTabOpen(false);
+      else if (tab === "findings") setFindingsTabOpen(false);
+      else if (tab === "cost") setCostTabOpen(false);
       else if (tab === "files") setFilesTabOpen(false);
       else if (tab === "terminal") {
         setTerminalTabOpen(false);
@@ -1608,9 +1632,10 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
         setTerminalId(null);
       }
       else setArtifactsTabOpen(false);
+      setTabOrder(tabOrderRef.current.filter((key) => key !== rightTabKey(tab)));
       forgetRightTab(tab, rightTab === tab);
     },
-    [forgetRightTab, rightTab, terminalId, endTerminal],
+    [forgetRightTab, rightTab, terminalId, endTerminal, setTabOrder],
   );
 
   const focusOpenedTab = (tab: RightTab, open: () => void) => {
@@ -1671,6 +1696,8 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   useHotkeys([
     { hotkey: appHotkeys["files.open"], callback: (event) => openWorkspaceShortcut(event, () => focusOpenedTab("files", () => { setFilesView("files"); openWorktreeTab(); })) },
     { hotkey: appHotkeys["artifacts.open"], callback: (event) => openWorkspaceShortcut(event, () => focusOpenedTab("artifacts", openArtifactsTab)) },
+    { hotkey: appHotkeys["findings.open"], callback: (event) => openWorkspaceShortcut(event, () => focusOpenedTab("findings", openFindingsTab)) },
+    { hotkey: appHotkeys["cost.open"], callback: (event) => openWorkspaceShortcut(event, () => focusOpenedTab("cost", openCostTab)) },
     { hotkey: appHotkeys["terminal.open"], callback: (event) => openWorkspaceShortcut(event, () => focusOpenedTab("terminal", openTerminalTab)) },
   ], { enabled: !!projectId && workspaceReady, requireReset: true, capture: true, preventDefault: false, ignoreInputs: false });
   const crowding = mainView === "chat" && panelOpen;
@@ -1801,11 +1828,11 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   const codeTab = requestedCodeTab
     ? (codeTabs.find((tab) => sameCodeTab(tab, requestedCodeTab)) ?? null)
     : null;
-  let activeWorkspaceView: "files" | "artifacts" | "experiments" | "terminal" | null = null;
+  let activeWorkspaceView: "files" | "artifacts" | "experiments" | "terminal" | "findings" | "cost" | null = null;
   if (panelOpen && !activeSwarmTab) {
     if (expTab || codeTab) activeWorkspaceView = "experiments";
     else if (fileTab) activeWorkspaceView = fileTab.source === "artifacts" ? "artifacts" : "files";
-    else if (rightTab === "files" || rightTab === "artifacts" || rightTab === "experiments" || rightTab === "terminal") activeWorkspaceView = rightTab;
+    else if (rightTab === "files" || rightTab === "artifacts" || rightTab === "experiments" || rightTab === "terminal" || rightTab === "findings" || rightTab === "cost") activeWorkspaceView = rightTab;
   }
   const workspaceToolProps = {
     activeView: activeWorkspaceView,
@@ -1816,6 +1843,8 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
     findOpen: mainFind[0] !== null,
     onFind: () => mainFind[1](Date.now()),
     onArtifacts: () => focusOpenedTab("artifacts", openArtifactsTab),
+    onFindings: () => focusOpenedTab("findings", openFindingsTab),
+    onCost: () => focusOpenedTab("cost", openCostTab),
     onExperiments: () => focusOpenedTab("experiments", openExperimentsTab),
     onBoard: shownSwarmId ? () => {
       pendingTabFocus.current = SWARM_BOARD_TAB;
@@ -1834,17 +1863,71 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
   const leadingContentKey = onboardingOverviewTab
     ? rightTabKey(onboardingOverviewTab)
     : null;
-  const orderedContentTabs = contentTabOrder
-    .filter((key) => key !== leadingContentKey)
-    .map((key) => contentTabByKey.get(key))
-    .filter(isPresent);
   const homeTabs = [
     { id: "files" as const, open: filesTabOpen, label: m.app_files(), icon: FolderOpen },
     { id: "terminal" as const, open: terminalTabOpen, label: m.workspace_terminal(), icon: Terminal },
     { id: "artifacts" as const, open: artifactsTabOpen, label: m.app_artifacts(), icon: Package },
+    { id: "findings" as const, open: findingsTabOpen, label: m.app_findings(), icon: Lightbulb },
+    { id: "cost" as const, open: costTabOpen, label: m.app_cost(), icon: Gauge },
     { id: "experiments" as const, open: experimentsTabOpen, label: m.app_progress(), icon: FlaskConical },
   ].filter((tab) => tab.open);
-  const visibleRightTabs: RightTab[] = [...leadingFileTabs, ...homeTabs.map((tab) => tab.id), ...orderedContentTabs];
+  const movableTabs = orderedTabs((tabDrag?.order ?? tabOrder).filter((key) => key !== leadingContentKey), homeTabs.map((tab) => tab.id), contentTabByKey);
+  const visibleRightTabs: RightTab[] = [...leadingFileTabs, ...movableTabs];
+  const movableKeys = movableTabs.map(rightTabKey);
+  movableKeysRef.current = movableKeys;
+  const movedTab = (key: string, to: number) => {
+    const order = movableKeysRef.current.filter((item) => item !== key);
+    order.splice(Math.max(0, Math.min(to, order.length)), 0, key);
+    return order;
+  };
+  const reorderTab = (key: string) => ({
+    "data-tab-key": key,
+    className: tabDrag?.key === key ? "contents [&>.tab]:opacity-60" : "contents",
+    onPointerDown: (down: React.PointerEvent<HTMLDivElement>) => {
+      const strip = down.currentTarget.parentElement;
+      if (down.button !== 0 || !strip || (down.target as Element).closest(".tab-close")) return;
+      const rtl = getComputedStyle(strip).direction === "rtl";
+      let order: string[] | null = null;
+      let moved = false;
+      const move = (event: PointerEvent) => {
+        if (!moved && Math.abs(event.clientX - down.clientX) < 5) return;
+        moved = true;
+        const before = [...strip.querySelectorAll<HTMLElement>("[data-tab-key]")].filter((item) => {
+          const rect = item.dataset.tabKey === key ? null : item.firstElementChild?.getBoundingClientRect();
+          if (!rect) return false;
+          const middle = rect.left + rect.width / 2;
+          return rtl ? middle > event.clientX : middle < event.clientX;
+        }).length;
+        if (movableKeysRef.current.indexOf(key) === before) return;
+        order = movedTab(key, before);
+        setTabDrag({ key, order });
+      };
+      const swallow = (event: MouseEvent) => {
+        event.preventDefault();
+        event.stopPropagation();
+      };
+      const end = (event: PointerEvent) => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", end);
+        window.removeEventListener("pointercancel", end);
+        if (order && event.type === "pointerup") setTabOrder(order);
+        setTabDrag(null);
+        if (!moved) return;
+        window.addEventListener("click", swallow, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (!(event.metaKey || event.ctrlKey) || !event.altKey || !event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const step = (event.key === "ArrowRight" ? 1 : -1) * (getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1);
+      setTabOrder(movedTab(key, movableKeys.indexOf(key) + step));
+    },
+  });
   visibleRightTabsRef.current = visibleRightTabs;
   const hiddenPanelTab = panelOpen ? undefined
     : tabHistory.filter((item) => visibleRightTabs.some((tab) => rightTabKey(tab) === rightTabKey(item))).at(-1) ?? visibleRightTabs.at(0);
@@ -2161,14 +2244,20 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
                     />
                   );
                 })}
-                {visibleRightTabs.map((tab) => {
-                  if (typeof tab !== "string") return renderContentTab(tab);
+                {leadingFileTabs.map(renderContentTab)}
+                {movableTabs.map((tab) => {
+                  const key = rightTabKey(tab);
+                  if (typeof tab !== "string") return <div key={key} {...reorderTab(key)}>{renderContentTab(tab)}</div>;
                   const home = homeTabs.find((home) => home.id === tab);
                   if (!home) return null;
                   const Icon = home.icon;
-                  return <ClosableTab key={tab} shortcut={tabShortcut(tab)} active={!activeSwarmTab && rightTab === tab} label={home.label}
-                    icon={<Icon size={12} className="shrink-0" />}
-                    onSelect={() => selectRightTab(tab)} onClose={() => closeHomeTab(tab)} />;
+                  return (
+                    <div key={key} {...reorderTab(key)}>
+                      <ClosableTab shortcut={tabShortcut(tab)} active={!activeSwarmTab && rightTab === tab} label={home.label}
+                        icon={<Icon size={12} className="shrink-0" />}
+                        onSelect={() => selectRightTab(tab)} onClose={() => closeHomeTab(tab)} />
+                    </div>
+                  );
                 })}
               </TabStrip>
               {showWorkspaceTools && <div className="flex h-8 shrink-0 items-center self-end ps-1"><WorkspaceTools placement={panelCoversChat ? "max" : "tabs"} {...workspaceToolProps} /></div>}
@@ -2292,6 +2381,14 @@ export default function App({ runtime, projectId }: { runtime: RuntimeInfo; proj
                     fileScrollKey(activeProject.id, activeSessionId, { path, source: "artifacts" }),
                   )?.needsProtection}
                 />
+              </TabBody>
+            ) : rightTab === "cost" ? (
+              <TabBody>
+                <CostTab key={activeProject.id} projectId={activeProject.id} />
+              </TabBody>
+            ) : rightTab === "findings" ? (
+              <TabBody>
+                <FindingsTab key={activeProject.id} projectId={activeProject.id} onOpenFile={openArtifactFileTab} onAnswer={activeSessionId ? (text) => sendChatMessage(activeSessionId, text).then(() => undefined) : undefined} />
               </TabBody>
             ) : rightTab === "experiments" ? (
               <TabBody>

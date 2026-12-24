@@ -297,6 +297,8 @@ pub(super) fn apply_event(ctx: &mut Turn<'_>, state: &mut TurnState, event: &Val
                                     output: None,
                                     error: None,
                                     title: None,
+                                    started_at: None,
+                                    ended_at: None,
                                 }),
                                 prompt: None,
                                 phase: None,

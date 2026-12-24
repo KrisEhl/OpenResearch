@@ -196,6 +196,16 @@ export type ControlSwarmBody = { action: string; reason?: string | null; extendM
 
 export type Cost = { micros: number; currency: string };
 
+export type CostFailure = { at: number; chatId: string; chat: string; kind: string; what: string; error: string };
+
+export type CostGroup = { key: string; label: string; turns: number; failed: number; retried: number; seconds: number; inputTokens: number; cachedTokens: number; outputTokens: number };
+
+export type CostQuery = { days?: number | null };
+
+export type CostReport = { days: number; total: CostGroup; sources: CostGroup[]; chats: CostGroup[]; models: CostGroup[]; process: CostGroup[]; tools: CostTool[]; orx: CostTool[]; failures: CostFailure[]; unplacedTokens: number };
+
+export type CostTool = { name: string; calls: number; failed: number; timed: number; millis: number; slowestMillis: number };
+
 export type CreateAgentProfileReq = { harness: string; name: string; icon?: unknown };
 
 export type CreateChatSessionReq = { profile?: string | null; projectId: string; harness?: string | null; model?: string | null; serviceTier?: string | null; permissionMode?: string | null; planMode?: boolean; reasoningLevel?: string | null; disabledLitSources?: string[] | null };
@@ -654,6 +664,8 @@ export type ProjectRef = { id: string; name: string };
 
 export type ProjectRepoPreviewQuery = { name: string };
 
+export type ProjectResearch = { path: string; research?: Research | null };
+
 export type ProjectRunList = { runs: ApiRun[]; experimentTitles: Record<string, unknown>; stages?: Record<string, unknown> | null };
 
 export type ProjectRuns = { dashboardUrl?: string | null; project: string; runs: string[]; dashboardSign?: string | null };
@@ -738,7 +750,23 @@ export type ReportView = { body: string | null; version: number | null; read: bo
 
 export type RepositoryState = "notRepository" | "unborn" | "ready" | "detached" | "invalid";
 
+export type Research = { title: string; goal: string; doing: string; stand: string; standRestsOn: string[]; results?: ResearchResults | null; waiting: ResearchQuestion[]; assumptions: ResearchAssumption[]; findings: ResearchFinding[]; next: string[]; sources: ResearchSource[]; searches: ResearchSearch[]; problems: ResearchProblem[] };
+
+export type ResearchAssumption = { id: string; text: string; basedOn: string; ifWrong: string };
+
+export type ResearchFinding = { id: string; text: string; body: string; confidence: string; restsOn: string[]; replaces?: string | null; replacesBecause: string; replacedBy?: string | null; withdrawn?: string | null };
+
+export type ResearchProblem = { place: string; message: string };
+
 export type ResearchProfile = { researchAreas?: string[]; otherArea?: string | null; background?: string | null; papers?: ProfilePaper[] };
+
+export type ResearchQuestion = { id: string; text: string; why: string; meanwhile: string };
+
+export type ResearchResults = { measured: string; columns: string[]; rows: string[][]; notes: string[]; figure?: string | null };
+
+export type ResearchSearch = { term: string; note: string };
+
+export type ResearchSource = { id: string; name: string; link: string; read: string; took: string; foundBy: string };
 
 export type ResetCredit = { id: string; title: string | null; description: string | null; expiresAt: string | null };
 
@@ -1114,7 +1142,7 @@ export type WirePrompt = { nativeChoices?: NativePermissionChoice[]; kind: strin
 
 export type WireQuestionOption = { label: string; description?: string | null };
 
-export type WireToolState = { status: string; input?: unknown; output?: string | null; error?: string | null; title?: string | null };
+export type WireToolState = { status: string; input?: unknown; output?: string | null; error?: string | null; title?: string | null; startedAt?: number | null; endedAt?: number | null };
 
 export type Woken = { runId: string; outcome: WakeOutcome };
 
@@ -2071,6 +2099,12 @@ export interface Commands {
     output: CodeTree;
     error: ApiError;
   };
+  "projects.cost": {
+    params: ProjectIdPath;
+    input: CostQuery;
+    output: CostReport;
+    error: ApiError;
+  };
   "projects.create": {
     params: null;
     input: CreateProjectReq;
@@ -2147,6 +2181,12 @@ export interface Commands {
     params: null;
     input: PrewarmStarterPromptsReq;
     output: Done;
+    error: ApiError;
+  };
+  "projects.research": {
+    params: ProjectIdPath;
+    input: null;
+    output: ProjectResearch;
     error: ApiError;
   };
   "projects.settings": {
@@ -3091,6 +3131,7 @@ export const commands = {
   "projectPath.status": { method: "GET", path: "/api/project-path/status" },
   "projects.activity": { method: "GET", path: "/api/projects/activity" },
   "projects.codeTree": { method: "GET", path: "/api/projects/{id}/code-tree" },
+  "projects.cost": { method: "GET", path: "/api/projects/{id}/cost" },
   "projects.create": { method: "POST", path: "/api/projects" },
   "projects.createScratch": { method: "POST", path: "/api/projects/scratch" },
   "projects.delete": { method: "DELETE", path: "/api/projects/{id}" },
@@ -3104,6 +3145,7 @@ export const commands = {
   "projects.list": { method: "GET", path: "/api/projects" },
   "projects.open": { method: "POST", path: "/api/projects/{id}/open" },
   "projects.prewarmStarterPrompts": { method: "POST", path: "/api/projects/starter-prompts/prewarm" },
+  "projects.research": { method: "GET", path: "/api/projects/{id}/research" },
   "projects.settings": { method: "GET", path: "/api/projects/{id}/settings" },
   "projects.starterPrompts": { method: "GET", path: "/api/projects/{id}/starter-prompts" },
   "projects.terminals.close": { method: "DELETE", path: "/api/projects/{id}/terminals/{terminal_id}" },

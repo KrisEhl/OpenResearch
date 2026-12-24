@@ -46,6 +46,7 @@ pub(crate) mod caller;
 pub(crate) mod command;
 mod command_terminal;
 pub(crate) mod compute_settings;
+mod cost;
 mod data_dir;
 mod delete_project;
 mod env_vars;

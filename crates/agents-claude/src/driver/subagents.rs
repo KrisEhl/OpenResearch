@@ -67,6 +67,8 @@ pub(super) fn apply_subagent_blocks(
                             output: None,
                             error: None,
                             title: None,
+                            started_at: None,
+                            ended_at: None,
                         }),
                         prompt: None,
                         phase: None,

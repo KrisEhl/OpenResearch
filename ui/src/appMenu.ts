@@ -54,6 +54,8 @@ const appMenu: AppMenu[] = [
   { id: "view", label: m.menu_view(), items: [
     command(appHotkeys["sidebar.toggle"], { checked: false }),
     command(appHotkeys["compute.open"]),
+    command(appHotkeys["findings.open"]),
+    command(appHotkeys["cost.open"]),
     command(appHotkeys["experiments.open"]),
     command(appHotkeys["files.open"]), command(appHotkeys["artifacts.open"]), command(appHotkeys["terminal.open"]),
     { kind: "separator" },
@@ -64,6 +66,8 @@ const appMenu: AppMenu[] = [
     command(appHotkeys["tab.next"]), command(appHotkeys["tab.previous"]),
     command(appHotkeys["tab.nextArrow"]), command(appHotkeys["tab.previousArrow"]),
     ...tabJumpHotkeys.map((hotkey) => command(hotkey)),
+    { kind: "separator" },
+    command(appHotkeys["chat.next"]), command(appHotkeys["chat.previous"]),
     { kind: "separator" },
     { kind: "native", name: "minimize", macOnly: true },
     { kind: "native", name: "maximize", macOnly: true },

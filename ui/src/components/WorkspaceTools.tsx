@@ -2,7 +2,7 @@ import { useWorkspace } from "../workspace";
 import { type ChatSession, type WorkspacePane, timeAgo } from "../api";
 import { WorkspaceDomContext } from "../WorkspaceDom";
 import { useContext, useRef, useState } from "react";
-import { Ellipsis, FlaskConical, FolderOpen, Package, PanelRightOpen, Cpu, MessageSquarePlus, MessagesSquare, Plus, Search, Terminal } from "lucide-react";
+import { Ellipsis, FlaskConical, FolderOpen, Gauge, Lightbulb, Package, PanelRightOpen, Cpu, MessageSquarePlus, MessagesSquare, Plus, Search, Terminal } from "lucide-react";
 import { Popover } from "@base-ui/react/popover";
 import { Menu } from "@base-ui/react/menu";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
@@ -16,7 +16,7 @@ import { formatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { appHotkeys } from "../hotkeys";
 
 type WorkspaceTool = {
-  id: WorkspacePane | "board";
+  id: WorkspacePane | "board" | "findings" | "cost";
   label: string;
   Icon: React.ComponentType<{ size: number; className?: string }>;
   menuKey?: string;
@@ -25,11 +25,11 @@ type WorkspaceTool = {
   pressed?: boolean;
 };
 
-export function WorkspaceTools({ placement, showAddMenu, onShowPanel, activeView, sessionId, onCompute, onFiles, onTerminal, findOpen, onFind, onArtifacts, onExperiments, onBoard, onSideChat, sessions, onSelectSideChat, onRenameSideChat, onDeleteSideChat }: {
+export function WorkspaceTools({ placement, showAddMenu, onShowPanel, activeView, sessionId, onCompute, onFiles, onTerminal, findOpen, onFind, onArtifacts, onFindings, onCost, onExperiments, onBoard, onSideChat, sessions, onSelectSideChat, onRenameSideChat, onDeleteSideChat }: {
   placement: "corner" | "tabs" | "max" | "mobile";
   showAddMenu?: boolean;
   onShowPanel?: () => void;
-  activeView: "files" | "artifacts" | "experiments" | "terminal" | null;
+  activeView: "files" | "artifacts" | "experiments" | "terminal" | "findings" | "cost" | null;
   sessionId: string | null;
   onCompute: () => void;
   onFiles: () => void;
@@ -37,6 +37,8 @@ export function WorkspaceTools({ placement, showAddMenu, onShowPanel, activeView
   findOpen: boolean;
   onFind: () => void;
   onArtifacts: () => void;
+  onFindings: () => void;
+  onCost: () => void;
   onExperiments: () => void;
   onBoard?: () => void;
   onSideChat?: () => void;
@@ -56,6 +58,8 @@ export function WorkspaceTools({ placement, showAddMenu, onShowPanel, activeView
     { id: "terminal", label: m.workspace_terminal(), Icon: Terminal, menuKey: "T", onClick: opened("terminal", onTerminal), shortcut: appHotkeys["terminal.open"].hotkey, pressed: activeView === "terminal" },
     { id: "files", label: m.app_files(), Icon: FolderOpen, menuKey: "F", onClick: opened("files", onFiles), shortcut: appHotkeys["files.open"].hotkey, pressed: activeView === "files" },
     { id: "artifacts", label: m.app_artifacts(), Icon: Package, menuKey: "A", onClick: opened("artifacts", onArtifacts), shortcut: appHotkeys["artifacts.open"].hotkey, pressed: activeView === "artifacts" },
+    { id: "findings", label: m.app_findings(), Icon: Lightbulb, menuKey: "D", onClick: onFindings, shortcut: appHotkeys["findings.open"].hotkey, pressed: activeView === "findings" },
+    { id: "cost", label: m.app_cost(), Icon: Gauge, menuKey: "K", onClick: onCost, shortcut: appHotkeys["cost.open"].hotkey, pressed: activeView === "cost" },
     { id: "experiments", label: m.app_progress(), Icon: FlaskConical, menuKey: "P", onClick: opened("experiments", onExperiments), shortcut: appHotkeys["experiments.open"].hotkey, pressed: activeView === "experiments" },
   ];
   if (onBoard) tools.push({ id: "board", label: m.swarm_board_tab(), Icon: SwarmIcon, menuKey: "B", onClick: onBoard });
@@ -66,7 +70,7 @@ export function WorkspaceTools({ placement, showAddMenu, onShowPanel, activeView
 
   if (placement === "mobile") {
     const search: WorkspaceTool = { id: "search", label: m.chat_search_title(), Icon: Search, onClick: opened("search", onFind), pressed: findOpen };
-    const mobileTools = [search, ...(["files", "artifacts", "experiments", "terminal"] as const).flatMap((id) => tools.filter((tool) => tool.id === id))];
+    const mobileTools = [search, ...(["files", "artifacts", "findings", "experiments", "terminal"] as const).flatMap((id) => tools.filter((tool) => tool.id === id))];
     return (
       <nav aria-label={m.workspace_tools_heading()} className="workspace-mobile-nav hidden">
         {mobileTools.map(({ id, label, Icon, onClick, pressed }) => (

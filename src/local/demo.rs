@@ -1479,6 +1479,8 @@ fn tool_part(
             output: output.map(str::to_string),
             error: None,
             title: title.map(str::to_string),
+            started_at: None,
+            ended_at: None,
         }),
         prompt: None,
         phase: None,

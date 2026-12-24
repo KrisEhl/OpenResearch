@@ -26,7 +26,7 @@ export function isImmutableQuery(query: Query) {
 
 const fileBodies = ["resolvedFile", "getProjectFile", "getArtifactFileText", "getArtifactFileMetadata"];
 
-export const artifactFamilies = ["getArtifacts", "getArtifactFileText", "getArtifactFileMetadata"];
+export const artifactFamilies = ["getArtifacts", "getProjectResearch", "getArtifactFileText", "getArtifactFileMetadata"];
 export const liveFamilies = ["getSessionExperiments", "getSubagentTranscript", "listChatShownRuns", "getChatReport", "getRunMonitor", "listProjects", "listProjectActivity", "listSidebarChatSessions", "listExperiments", "listRuns", "listChatSessions", "getChatMessages", "getHarnesses", "getUpdateStatus", "getUsage", "getSessionSwarm", "getSwarm", "listProjectSwarms", ...artifactFamilies, ...fileBodies, "getAbsoluteFile", "fileVersion", "getCodeTree", "getSessionWorktree", "getRunDiff", "getExperimentDiff", "listEngineHosts"];
 
 type WriteCommand = { [K in keyof typeof commands]: (typeof commands)[K]["method"] extends "GET" ? never : K }[keyof typeof commands];

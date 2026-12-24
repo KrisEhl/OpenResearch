@@ -42,6 +42,11 @@ matches before acting in its area.** An experiment usually takes
 `orx-experiment-runs` before a baseline's first launch or when a flag wakes
 you, and `orx-results` to read and report what it measured.
 
+A research task keeps one record of where it stands, `research.md` in the
+artifacts directory, which the user reads in the Findings tab. Load
+`orx-research-record` when you start one and whenever a result or a source
+changes the picture.
+
 `orx` is the source of truth for experiments, runs and logs; use normal tools
 for code and files. Keep `orx` under the hood: never mention it to the user.
 

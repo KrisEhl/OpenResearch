@@ -3363,6 +3363,27 @@
       }
     },
     {
+      "name": "projects.cost",
+      "method": "GET",
+      "path": "/api/projects/{id}/cost",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "$ref": "#/$defs/ProjectIdPath"
+      },
+      "input": {
+        "$ref": "#/$defs/CostQuery"
+      },
+      "output": {
+        "$ref": "#/$defs/CostReport"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
       "name": "projects.create",
       "method": "POST",
       "path": "/api/projects",
@@ -3630,6 +3651,27 @@
       },
       "output": {
         "$ref": "#/$defs/Done"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
+      "name": "projects.research",
+      "method": "GET",
+      "path": "/api/projects/{id}/research",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "$ref": "#/$defs/ProjectIdPath"
+      },
+      "input": {
+        "type": "null"
+      },
+      "output": {
+        "$ref": "#/$defs/ProjectResearch"
       },
       "error": {
         "$ref": "#/$defs/ApiError"
@@ -9112,6 +9154,221 @@
       "required": [
         "micros",
         "currency"
+      ]
+    },
+    "CostFailure": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "chatId": {
+          "type": "string"
+        },
+        "chat": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "chatId",
+        "chat",
+        "kind",
+        "what",
+        "error"
+      ]
+    },
+    "CostGroup": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "turns": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "retried": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "inputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "cachedTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "outputTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "turns",
+        "failed",
+        "retried",
+        "seconds",
+        "inputTokens",
+        "cachedTokens",
+        "outputTokens"
+      ]
+    },
+    "CostQuery": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
+    "CostReport": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "total": {
+          "$ref": "#/$defs/CostGroup"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostGroup"
+          }
+        },
+        "chats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostGroup"
+          }
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostGroup"
+          }
+        },
+        "process": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostGroup"
+          }
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostTool"
+          }
+        },
+        "orx": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostTool"
+          }
+        },
+        "failures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CostFailure"
+          }
+        },
+        "unplacedTokens": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "days",
+        "total",
+        "sources",
+        "chats",
+        "models",
+        "process",
+        "tools",
+        "orx",
+        "failures",
+        "unplacedTokens"
+      ]
+    },
+    "CostTool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "calls": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "timed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "millis": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "slowestMillis": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "calls",
+        "failed",
+        "timed",
+        "millis",
+        "slowestMillis"
       ]
     },
     "CreateAgentProfileReq": {
@@ -15102,6 +15359,27 @@
         "name"
       ]
     },
+    "ProjectResearch": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "research": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Research"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
     "ProjectRunList": {
       "type": "object",
       "properties": {
@@ -16235,6 +16513,185 @@
         "invalid"
       ]
     },
+    "Research": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "goal": {
+          "type": "string"
+        },
+        "doing": {
+          "type": "string"
+        },
+        "stand": {
+          "type": "string"
+        },
+        "standRestsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "results": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResearchResults"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "waiting": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchQuestion"
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchAssumption"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchFinding"
+          }
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchSource"
+          }
+        },
+        "searches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchSearch"
+          }
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchProblem"
+          }
+        }
+      },
+      "required": [
+        "title",
+        "goal",
+        "doing",
+        "stand",
+        "standRestsOn",
+        "waiting",
+        "assumptions",
+        "findings",
+        "next",
+        "sources",
+        "searches",
+        "problems"
+      ]
+    },
+    "ResearchAssumption": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "basedOn": {
+          "type": "string"
+        },
+        "ifWrong": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "basedOn",
+        "ifWrong"
+      ]
+    },
+    "ResearchFinding": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "confidence": {
+          "type": "string"
+        },
+        "restsOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "replaces": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "replacesBecause": {
+          "type": "string"
+        },
+        "replacedBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "withdrawn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "body",
+        "confidence",
+        "restsOn",
+        "replacesBecause"
+      ]
+    },
+    "ResearchProblem": {
+      "type": "object",
+      "properties": {
+        "place": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "place",
+        "message"
+      ]
+    },
     "ResearchProfile": {
       "type": "object",
       "properties": {
@@ -16267,6 +16724,116 @@
           "default": []
         }
       }
+    },
+    "ResearchQuestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "meanwhile": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "why",
+        "meanwhile"
+      ]
+    },
+    "ResearchResults": {
+      "type": "object",
+      "properties": {
+        "measured": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "figure": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "measured",
+        "columns",
+        "rows",
+        "notes"
+      ]
+    },
+    "ResearchSearch": {
+      "type": "object",
+      "properties": {
+        "term": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "term",
+        "note"
+      ]
+    },
+    "ResearchSource": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "read": {
+          "type": "string"
+        },
+        "took": {
+          "type": "string"
+        },
+        "foundBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "link",
+        "read",
+        "took",
+        "foundBy"
+      ]
     },
     "ResetCredit": {
       "type": "object",
@@ -22890,6 +23457,20 @@
             "string",
             "null"
           ]
+        },
+        "startedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "endedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
         }
       },
       "required": [

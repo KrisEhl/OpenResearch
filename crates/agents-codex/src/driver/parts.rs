@@ -23,6 +23,8 @@ pub(super) fn tool_part(
             output,
             error: None,
             title: None,
+            started_at: None,
+            ended_at: None,
         }),
         prompt: None,
         phase: None,

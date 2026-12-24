@@ -202,9 +202,16 @@ impl Command for CreateRun {
         let api = cx.runs.clone();
         let experiment = crate::resolve::resolve_experiment(&api.store(), &args.exp_id)?;
         if let Some(chat) = &chat {
-            let since = system::settings::read()
-                .context("Could not read the settings to check the Learned requirement")?
-                .require_learned_since;
+            let settings = system::settings::read()
+                .context("Could not read the settings to check what a launch requires")?;
+            if settings.require_research_record == Some(true) {
+                let project = projects::get_local_project(&api.store(), &experiment.project_id)?
+                    .ok_or_else(|| not_found("project"))?;
+                if let Some(refusal) = projects::research::refusal(&project)? {
+                    return Err(ApiError(StatusCode::CONFLICT, refusal));
+                }
+            }
+            let since = settings.require_learned_since;
             if let Some(since) = since {
                 let missing = crate::learned::missing(&api.store(), chat, since, &experiment.id)?;
                 if !missing.is_empty() {

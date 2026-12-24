@@ -62,6 +62,18 @@ export function createFileQueries(client: WorkspaceClient, api: Api) {
     staleTime: 30_000,
   });
 
+  const getProjectResearchQuery = (projectId: string) => queryOptions({
+    queryKey: workspaceKey("getProjectResearch", projectId),
+    queryFn: ({ signal }) => api.getProjectResearch(projectId, signal),
+    staleTime: 30_000,
+  });
+
+  const getProjectCostQuery = (projectId: string, days: number) => queryOptions({
+    queryKey: workspaceKey("getProjectCost", projectId, days),
+    queryFn: ({ signal }) => api.getProjectCost(projectId, days, signal),
+    staleTime: 60_000,
+  });
+
   const getArtifactFileTextQuery = (projectId: string, path: string) => queryOptions({
     queryKey: workspaceKey("getArtifactFileText", projectId, path),
     queryFn: ({ signal }) => api.getArtifactFileText(projectId, path, signal),
@@ -200,6 +212,8 @@ export function createFileQueries(client: WorkspaceClient, api: Api) {
     getCodeTreeQuery,
     getSessionWorktreeQuery,
     getArtifactsQuery,
+    getProjectResearchQuery,
+    getProjectCostQuery,
     getArtifactFileTextQuery,
     getArtifactFileMetadataQuery,
     getLatexEngineQuery,

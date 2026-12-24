@@ -420,6 +420,22 @@ impl TurnCtx {
                 },
             ));
         }
+        if self.durable && attempt > self.attempt_count {
+            if let Err(error) = system::cost_log::record(system::cost_log::CostEvent {
+                kind: "retry".to_string(),
+                chat: self.session_id.to_string(),
+                name: owner.to_string(),
+                turn: Some(self.turn_id.to_string()),
+                attempt: Some(attempt),
+                detail: Some(reason.to_string()),
+                ..Default::default()
+            }) {
+                eprintln!(
+                    "orx up: could not log the retry of turn {}: {error:#}",
+                    self.turn_id
+                );
+            }
+        }
         self.attempt_count = self.attempt_count.max(attempt);
         self.retry_owner = Some(owner.to_string());
         let mut part = WirePart::tool("turn-retry", "retry", "running", None);
@@ -798,6 +814,7 @@ impl TurnCtx {
         offset: u64,
         state: &impl Serialize,
     ) {
+        stamp_tools(&mut self.assistant.parts, system::now_ms());
         let tool_states = tool_state_signature(&self.assistant.parts);
         let unattempted_state = tool_states != self.last_flushed_tool_states
             && tool_states != self.last_attempted_tool_states;
@@ -920,6 +937,7 @@ impl TurnCtx {
     }
 
     pub fn save(&mut self, checkpoint: crate::db::TurnCheckpointWrite<'_>) -> Result<()> {
+        stamp_tools(&mut self.assistant.parts, system::now_ms());
         self.last_flush = Instant::now();
         self.deferred_flush = false;
         if self
@@ -1053,5 +1071,17 @@ impl TurnCtx {
                 prompt.answered_by = stored_prompt.answered_by.clone();
             }
         }
+    }
+}
+
+fn stamp_tools(parts: &mut [WirePart], now: i64) {
+    for part in parts {
+        if let Some(state) = part.state.as_mut() {
+            state.started_at.get_or_insert(now);
+            if state.ended_at.is_none() && !matches!(state.status.as_str(), "running" | "pending") {
+                state.ended_at = Some(now);
+            }
+        }
+        stamp_tools(&mut part.children, now);
     }
 }

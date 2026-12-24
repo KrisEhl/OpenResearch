@@ -7,6 +7,7 @@ pub mod env;
 pub mod git;
 pub mod github;
 pub mod paper;
+pub mod research;
 pub mod routes;
 pub mod skills;
 

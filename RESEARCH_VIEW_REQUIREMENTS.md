@@ -210,3 +210,73 @@ Built on 2026-12-21, branch `feat/learned-gate`, uncommitted:
 - Not built: a required description on `orx create-experiment`. Many existing tests create experiments without one, and the user's data shows agents write it anyway (184 of 184).
 - Instructions: one line in the swarm member brief (`crates/chats/src/swarm.rs`) and a paragraph in `agent-skills/orx-experiment-tree/references/notes.md`.
 - Spec `e2e/tests/learned-gate.spec.ts` is written and typechecks but has not run: Playwright's browser is not installed on this machine.
+
+## Paper links (2026-12-21)
+
+- Every paper link in the overview and in the sources table goes to the paper's alphaXiv version when one exists, at the cited page when it is known. orx already tells agents this in `agent-skills/orx-lit-review/references/citations.md`; the view must follow the same rule and never show an arXiv or publisher link for a paper that alphaXiv has.
+- A source without an alphaXiv version keeps its DOI link and is marked as such in the sources table, so it is visible which papers cannot be opened in the app's reader.
+- In the car sensors project, 1 of 16 sources links to alphaXiv and 14 link to a DOI. Whether any of the 14 has an alphaXiv version was not checked.
+
+## Findings tab, first iteration (2026-12-21)
+
+Built on branch `feat/findings-tab`.
+
+**The record.** One file per project, `research.md` at the top of the artifacts
+directory, in a fixed format the agent keeps: Goal, What we are doing, Where we
+stand (with `Rests on: F…`), Results (what is measured, one table), Waiting on
+you (`Q…`), Assumptions (`A…`, based on, if wrong), Findings (`F…`, rests on,
+replaces or withdrawn), Next, Sources (`S…`, link, how far it was read, what was
+taken, the search term that found it) and Searches (every term tried). The
+format and its rules are the `orx-research-record` skill; `SYSTEM_PROMPT.md`
+points agents to it.
+
+**The check.** `crates/projects/src/research.rs` parses the record and lists
+problems: a missing or overlong summary line, a figure with a unit or a code in
+the summary, a results block without "Measured" or a table, a finding without
+`Rests on`, a reference to an id that does not exist, a replacement without a
+reason, a source without a reading depth, and a summary that rests on a finding
+that was replaced or withdrawn. `orx research check` prints them for the agent
+and exits 1; the tab shows them under "Missing or out of date".
+
+**The tab.** Findings sits beside Progress, Artifacts, Files and Terminal
+(Cmd/Ctrl+Shift+D). It shows the three summary lines, the numbers one click
+down, what waits on the user in red, the assumptions as a table, then findings,
+how the answer moved, next steps and sources grouped by reading depth. It
+refreshes when the file changes.
+
+**Decided on the way.** The tab's open state is kept in the browser's local
+storage, not in the saved window state: the API guard refuses a new tab kind in
+saved state because builds that are already out could not read it.
+
+**Not built yet.**
+
+- Refusing a launch while the record has problems (today only the tab and the
+  command report them).
+- The cold-reader test: a second agent that reads only the summary and results
+  and has to say back what they mean.
+- An "unclear" button on a block, and answering a question from the tab.
+- Numbers checked against the recorded runs; `run …` in `Rests on` is shown as
+  text and does not link to the run.
+- The agent-nominated figure (`Figure:` is parsed and not shown).
+- "Read in full" on a source, and a log of what `orx paper` actually opened.
+
+## Since the first iteration (2026-12-21)
+
+- **Answering from the tab.** Each "Waiting on you" question has an answer form; the answer is sent to the open chat as a message that tells the agent to record it.
+- **Launch refusal.** With `requireResearchRecord: true` in settings, a chat cannot launch a run while the project's `research.md` is missing or has problems. The refusal lists the problems and names `orx research check`.
+- **Sources are always shown**, with an explicit line when the record lists none.
+- **Tables** in the tab use the shared `DataTable`.
+
+## Cost tab (2026-12-21)
+
+A per-project tab (Cmd+Shift+K) built only from what orx already stores; agents supply nothing and nothing leaves the machine. `GET /api/projects/{id}/cost?days=N` reads the project's turns, their token samples and the tool calls in their messages, and returns: a total; turns, failures, retries, time and tokens by who started the turn, by chat and by model; the turns that touched the research record, wrote a status note or hit a launch refusal; tool calls with `orx` commands named separately; and the latest 60 failed turns and tool calls with their error text. Like Findings, the tab's open state is kept in localStorage.
+
+Recorded since 2026-12-21 (nothing from agents, nothing leaves the machine):
+
+- **Every `orx` command run from a chat**: command name (no arguments, they can hold secrets), duration, outcome and error text. The CLI appends a line to `<data dir>/cost-log/YYYY-MM.jsonl` after the command returns.
+- **Every retry of a turn**, with who retried and the reason, in the same file. The store drops the reason once the turn recovers.
+- **Start and end of each tool call**, as `startedAt` and `endedAt` on the tool part in the chat message, stamped when orx saves the message (so accurate to the save interval, not to the millisecond).
+
+The log is a file and not a store table on purpose: a store with a migration another build does not know is refused by that build, which would lock the official app and our backup builds out of the data.
+
+Not built: tokens per tool call (the agents do not report them), run queue and run time, and trimming old log files.

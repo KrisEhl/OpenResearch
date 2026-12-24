@@ -144,6 +144,10 @@ enum Command {
     /// an OpenResearch chat; orx writes the report itself.
     Milestone(MilestoneArgs),
 
+    /// Check the project's research record, `research.md` in the artifacts directory, and
+    /// list what the Findings tab cannot show or flags as out of date.
+    Research(ResearchArgs),
+
     /// Internal: the Claude plan-mode `PreToolUse` hook body. Reads the hook
     /// payload on stdin and prints an allow decision for read-only `orx`
     /// inspection; not a user command.
@@ -991,6 +995,21 @@ pub struct FeedbackArgs {
 }
 
 #[derive(Args, Debug)]
+pub struct ResearchArgs {
+    #[command(subcommand)]
+    pub command: ResearchCommand,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum ResearchCommand {
+    /// Print each problem with the place it is in and how to fix it. Exits 1 when there are any.
+    Check {
+        /// Project id from `orx projects`; defaults to the chat's or the current folder's project.
+        project_id: Option<String>,
+    },
+}
+
+#[derive(Args, Debug)]
 pub struct MilestoneArgs {
     /// What changed, in at most 500 characters, such as "-0.3 BLEU against the baseline".
     #[arg(allow_hyphen_values = true)]
@@ -1390,7 +1409,34 @@ async fn run_cli() {
         },
     );
 
+    let logged = system::shell_env::launching_chat_session()
+        .filter(|_| !matches!(command, Command::Up(_)))
+        .map(|chat| (chat, std::time::Instant::now()));
     let result = dispatch(command).await;
+    if let Some((chat, started)) = logged {
+        use clap::CommandFactory;
+        let mut at = Cli::command();
+        let mut name = Vec::new();
+        for word in std::env::args().skip(1) {
+            let Some(next) = at.find_subcommand(&word).cloned() else {
+                if name.is_empty() && word.starts_with('-') {
+                    continue;
+                }
+                break;
+            };
+            name.push(next.get_name().to_string());
+            at = next;
+        }
+        let _ = system::cost_log::record(system::cost_log::CostEvent {
+            kind: "orx".to_string(),
+            chat,
+            name: name.join(" "),
+            millis: Some(started.elapsed().as_millis() as u64),
+            ok: Some(result.is_ok()),
+            detail: result.as_ref().err().map(ToString::to_string),
+            ..Default::default()
+        });
+    }
     if let Some(warning) = warning {
         warning.finish().await;
     }
@@ -1584,6 +1630,7 @@ fn command_name(command: &Command) -> &'static str {
         Command::Telemetry(_) => "telemetry",
         Command::Feedback(_) => "feedback",
         Command::Milestone(_) => "milestone",
+        Command::Research(_) => "research",
         Command::PlanGate => "plan-gate",
         Command::InvocationGate => "invocation-gate",
         Command::Mcp => "mcp",
@@ -1660,6 +1707,7 @@ async fn dispatch(command: Command) -> system::error::Result<()> {
         Command::Telemetry(args) => commands::telemetry::run(args).await,
         Command::Feedback(args) => commands::feedback::run(args).await,
         Command::Milestone(args) => commands::milestone::run(args).await,
+        Command::Research(args) => commands::research::run(args).await,
         Command::PlanGate => commands::plan_gate::run().await,
         Command::InvocationGate => unreachable!("handled before dispatch"),
         Command::Mcp => commands::mcp::run().await,

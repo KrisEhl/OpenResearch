@@ -362,6 +362,8 @@ pub fn to_wire_part(part: &Value) -> Option<WirePart> {
                         .and_then(|s| s.get("title"))
                         .and_then(Value::as_str)
                         .map(str::to_string),
+                    started_at: None,
+                    ended_at: None,
                 }),
                 prompt: None,
                 phase: None,

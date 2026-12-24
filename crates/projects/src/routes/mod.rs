@@ -1,6 +1,7 @@
 pub mod files;
 pub mod git;
 pub mod latex;
+pub mod research;
 pub mod settings;
 pub mod skills;
 

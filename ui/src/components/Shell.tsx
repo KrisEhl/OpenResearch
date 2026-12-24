@@ -352,6 +352,9 @@ function Sidebar({
   const [storedSidebarGrouping, setSidebarGrouping] = useSidebarGrouping();
   const sidebarGrouping: SidebarGrouping = groupingChosen || hasStoredSidebarGrouping() ? storedSidebarGrouping : "projects";
   const [workingPlace, setWorkingPlace] = useWorkingPlace();
+  const cycleChats = useRef<(direction: number) => void>(() => {});
+  useHotkey(appHotkeys["chat.next"], () => cycleChats.current(1), { capture: true });
+  useHotkey(appHotkeys["chat.previous"], () => cycleChats.current(-1), { capture: true });
   const [collapsedInbox, setCollapsedInbox] = useState<string[]>(() => readStrings("sidebar-inbox-collapsed", '["done"]'));
   const [filteredProjectId, setFilteredProjectId] = useState<string | null>(() => {
     try { return localStorage.getItem(FILTER_KEY) || null; }
@@ -805,6 +808,18 @@ function Sidebar({
       sidebarRows.push({ kind: "status", project: statusProject, pending: query.isPending || fetchingMore, error: query.isError, empty: emptyText,
         retry: () => filteredProject ? void query.refetch() : retryList(list) });
     }
+  };
+  cycleChats.current = (direction) => {
+    const listed = sidebarGrouping === "inbox" && !filteredProject
+      ? machinesChats(openLists, false)
+      : queriedProjectEntries.flatMap(({ machine, project }) =>
+          listedChats(projectSessions(project, machine).filter(sidebarListed), false, machine).filter((chat) => chat.project.id === project.id));
+    const working = listed.filter(atWork).sort((a, b) => b.session.createdAt - a.session.createdAt);
+    const chats = sidebarGrouping === "inbox" ? [...working, ...listed.filter((chat) => !working.includes(chat))] : listed;
+    if (chats.length === 0) return;
+    const current = chats.findIndex((chat) => isOpen(chat.machine, chat.session.id));
+    const next = chats[current < 0 ? (direction > 0 ? 0 : chats.length - 1) : (current + direction + chats.length) % chats.length];
+    openChat(next.machine, next.project.id, next.session.id);
   };
   let inboxEnd = 0;
   let openEnd = 0;

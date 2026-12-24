@@ -23,6 +23,8 @@ pub fn upsert_preserving_children(parts: &mut Vec<WirePart>, mut part: WirePart)
             }
             if let (Some(incoming), Some(previous)) = (part.state.as_mut(), existing.state.as_ref())
             {
+                incoming.started_at = incoming.started_at.or(previous.started_at);
+                incoming.ended_at = incoming.ended_at.or(previous.ended_at);
                 if let (Some(incoming_input), Some(previous_input)) = (
                     incoming.input.as_mut().and_then(Value::as_object_mut),
                     previous.input.as_ref(),
@@ -60,6 +62,10 @@ pub struct WireToolState {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -261,6 +267,8 @@ impl WirePart {
                 output: None,
                 error,
                 title: None,
+                started_at: None,
+                ended_at: None,
             }),
             prompt: None,
             phase: None,

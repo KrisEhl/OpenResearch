@@ -1,3 +1,4 @@
+mod cost;
 mod history;
 mod links;
 mod native;
@@ -8,6 +9,7 @@ mod swarm;
 mod telemetry;
 mod turns;
 
+pub use cost::{cost_samples, cost_turns, CostSample, CostTurn};
 pub use history::*;
 pub use links::*;
 pub use native::*;

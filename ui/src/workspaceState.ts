@@ -1,4 +1,4 @@
-export type Pane =
+export type SavedPane =
   | { kind: "home"; view: "experiments" | "files" | "artifacts" | "terminal" }
   | { kind: "experiment"; experimentId: string; view: "overview" | "terminal" | "trackio"; runId?: string }
   | { kind: "file"; path: string; source?: "repo" | "artifacts" | "abs"; sessionId?: string; ref?: string; line?: number; branchLabel?: string }
@@ -6,6 +6,9 @@ export type Pane =
   | { kind: "plan"; sessionId: string; promptId: string }
   | { kind: "subagent"; sessionId: string; spawnPartId: string }
   | { kind: "side"; sessionId: string | null };
+export type LocalView = "findings" | "cost";
+export type Pane = SavedPane | { kind: "home"; view: LocalView };
+export const isSavedPane = (pane: Pane): pane is SavedPane => !(pane.kind === "home" && (pane.view === "findings" || pane.view === "cost"));
 
 export interface TaskWorkspace {
   tabs: Pane[];
@@ -57,7 +60,7 @@ export function parsePane(value: unknown): Pane | undefined {
   const only = (...fields: string[]) => Object.keys(value).every((field) => fields.includes(field));
   switch (value.kind) {
     case "home":
-      if (only("kind", "view") && (value.view === "experiments" || value.view === "files" || value.view === "artifacts" || value.view === "terminal"))
+      if (only("kind", "view") && (value.view === "experiments" || value.view === "files" || value.view === "artifacts" || value.view === "terminal" || value.view === "findings" || value.view === "cost"))
         return { kind: "home", view: value.view };
       break;
     case "experiment":
@@ -123,7 +126,11 @@ export function safeLocation(value: unknown): string | null {
   const search = new URLSearchParams(query);
   if ([...search.keys()].some((key) => key !== "pane") || search.getAll("pane").length > 1) return null;
   if (search.has("pane")) {
-    try { if (!parsePane(JSON.parse(search.get("pane") ?? ""))) return null; } catch { return null; }
+    try {
+      const pane = parsePane(JSON.parse(search.get("pane") ?? ""));
+      if (!pane) return null;
+      if (!isSavedPane(pane)) return pathname;
+    } catch { return null; }
   }
   return value;
 }

@@ -203,7 +203,7 @@ export type SidebarCard = Omit<GeneratedSidebarCard, "session"> & { session?: Ch
 import { ConnectionLostError, type WorkspaceClient } from "./queries/client";
 import type { WorkspaceInvalidation } from "./queries/invalidation";
 
-import type { GlobalWorkspace, ProjectWorkspace } from "./workspaceState";
+import { isSavedPane, type GlobalWorkspace, type LocalView, type ProjectWorkspace } from "./workspaceState";
 import { m } from "./paraglide/messages.js";
 import { getLocale } from "./paraglide/runtime.js";
 import { fmtNumber, ltr } from "./i18n";
@@ -1188,11 +1188,45 @@ export function createApi(
 
   const dismissAnnouncement = (id: string) => call("announcement.dismiss", null, { id });
 
+  const localTabsKey = (projectId: string) => `orx:findings-tab:${projectId}`;
+  const localViews: LocalView[] = ["findings", "cost"];
+  const withLocalTabs = (projectId: string, state: ProjectWorkspace | null) => {
+    if (!state) return state;
+    let kept: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = JSON.parse(localStorage.getItem(localTabsKey(projectId)) ?? "{}");
+      if (typeof parsed === "object" && parsed !== null) kept = { ...parsed };
+    } catch { return state; }
+    const tasks = Object.fromEntries(Object.entries(state.tasks).map(([key, task]) => {
+      const saved = kept[key];
+      const entry = saved === "open" || saved === "active" ? { open: ["findings"], active: saved === "active" ? "findings" : null } : saved;
+      if (typeof entry !== "object" || entry === null) return [key, task];
+      const { open, active } = entry as { open?: unknown; active?: unknown };
+      const views = localViews.filter((view) => Array.isArray(open) && open.includes(view));
+      if (views.length === 0) return [key, task];
+      const shown = localViews.find((view) => view === active && views.includes(view));
+      return [key, { ...task, tabs: [...task.tabs, ...views.map((view) => ({ kind: "home" as const, view }))], active: shown ? { kind: "home" as const, view: shown } : task.active }];
+    }));
+    return { ...state, tasks };
+  };
   const getProjectUiState = (projectId: string, signal?: AbortSignal) =>
-    call("projects.uiState.get", { id: projectId }, null, signal).then((r) => r as ProjectWorkspace | null);
+    call("projects.uiState.get", { id: projectId }, null, signal).then((r) => withLocalTabs(projectId, r as ProjectWorkspace | null));
 
-  const saveProjectUiState = (projectId: string, state: ProjectWorkspace, keepalive = false) =>
-    request("projects.uiState.set", { id: projectId }, state, { keepalive }).then((r) => json<ProjectWorkspace>(r));
+  const saveProjectUiState = (projectId: string, state: ProjectWorkspace, keepalive = false) => {
+    const kept: Record<string, { open: LocalView[]; active: LocalView | null }> = {};
+    const tasks = Object.fromEntries(Object.entries(state.tasks).map(([key, task]) => {
+      const tabs = task.tabs.filter(isSavedPane);
+      const open = task.tabs.flatMap((tab) => tab.kind === "home" && (tab.view === "findings" || tab.view === "cost") ? [tab.view] : []);
+      const { active } = task;
+      const shown = active?.kind === "home" && (active.view === "findings" || active.view === "cost") ? active.view : null;
+      if (open.length > 0) kept[key] = { open, active: shown };
+      return [key, { ...task, tabs, active: active && isSavedPane(active) ? active : null }];
+    }));
+    try {
+      localStorage.setItem(localTabsKey(projectId), JSON.stringify(kept));
+    } catch {}
+    return request("projects.uiState.set", { id: projectId }, { ...state, tasks }, { keepalive }).then((r) => json<ProjectWorkspace>(r)).then((saved) => withLocalTabs(projectId, saved) ?? saved);
+  };
   const saveGlobalWorkspace = (workspace: GlobalWorkspace, keepalive = false) =>
     request("settings.uiState.set", null, { workspace }, { keepalive }).then((r) => json<UiState>(r));
 
@@ -1642,6 +1676,12 @@ export function createApi(
 
   const getOpenResearchSettings = (signal?: AbortSignal) =>
     call("settings.openresearch", null, null, signal);
+
+  const getProjectResearch = (projectId: string, signal?: AbortSignal) =>
+    call("projects.research", { id: projectId }, null, signal);
+
+  const getProjectCost = (projectId: string, days: number, signal?: AbortSignal) =>
+    call("projects.cost", { id: projectId }, { days }, signal);
 
   const getArtifacts = (projectId: string, signal?: AbortSignal) =>
     call("artifacts.list", { id: projectId }, null, signal);
@@ -2329,6 +2369,8 @@ export function createApi(
     logoutOpenResearch,
     addOpenResearchSshKey,
     getArtifacts,
+    getProjectResearch,
+    getProjectCost,
     deleteArtifact,
     manageArtifactFile,
     revealArtifactInManager,
