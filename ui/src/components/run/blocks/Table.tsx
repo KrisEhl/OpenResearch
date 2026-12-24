@@ -7,6 +7,7 @@ import { getLocale } from "../../../paraglide/runtime.js";
 import { fmtMagnitude, fmtSignal, labelOf, versusOf } from "../../../runMonitor/format";
 import type { RunMonitor, SignalValue, Signals, VersusBy } from "../../../runMonitor/types";
 import { cn } from "../../ui/cn";
+import { useDataTable, type DataHead } from "../../ui/DataTable";
 import { Delta } from "../Delta";
 
 type Row = Record<string, SignalValue>;
@@ -103,22 +104,42 @@ const PageRow = memo(({ row, parent, pending, index, columns, signals, vs, showC
   );
 });
 
-function Head({ columns, signals, vs, showChange, byNewest }: PageColumns) {
-  const label = (column: string) => signals[column]?.label ?? column;
-  return (
-    <>
-      {byNewest && <caption className="sr-only">{m.run_table_newest_first()}</caption>}
-      <thead className="sticky top-0 z-[1] bg-background">
-        <tr className="text-xs text-ink-subtext" aria-rowindex={1}>
-          {columns.map((column, index) => (
-            <th key={column} scope="col" className={cn("pb-1.5 font-normal", index ? "ps-3 text-end" : "text-start", index === 0 && columns.length === 2 && showChange && "w-1/3")}>{label(column)}</th>
-          ))}
-          {vs && <th scope="col" className="pb-1.5 ps-3 text-end font-normal">{m.run_chart_parent()}</th>}
-          {showChange && <th scope="col" className="pb-1.5 ps-3 text-end font-normal">{m.run_table_change()}</th>}
-        </tr>
-      </thead>
-    </>
-  );
+const sortable = (value: SignalValue | undefined) => (typeof value === "number" || typeof value === "string" ? value : undefined);
+
+function useLineTable(name: string, lines: Line[], { columns, signals, vs, showChange, byNewest }: PageColumns) {
+  const compare = columns[1];
+  const heads: DataHead<Line>[] = columns.map((column, index) => ({
+    id: column,
+    label: signals[column]?.label ?? column,
+    sort: (line) => sortable(line.row[column]),
+    end: index > 0,
+    className: cn("pb-1.5 font-normal", index > 0 && "ps-3", index === 0 && columns.length === 2 && showChange && "w-1/3"),
+  }));
+  if (vs) heads.push({ id: "\0parent", label: m.run_chart_parent(), sort: (line) => sortable(line.parent), end: true, className: "pb-1.5 ps-3 font-normal" });
+  if (showChange) {
+    heads.push({
+      id: "\0change",
+      label: m.run_table_change(),
+      sort: ({ row, parent }) => {
+        const value = row[compare];
+        return typeof value === "number" && typeof parent === "number" ? value - parent : undefined;
+      },
+      end: true,
+      className: "pb-1.5 ps-3 font-normal",
+    });
+  }
+  const { rows, sorted, tableProps, colgroup, headRow } = useDataTable({ name, columns: heads, data: lines, headRowProps: { className: "text-xs text-ink-subtext", "aria-rowindex": 1 } });
+  return {
+    rows,
+    style: tableProps.style,
+    head: (
+      <>
+        {byNewest && !sorted && <caption className="sr-only">{m.run_table_newest_first()}</caption>}
+        {colgroup}
+        <thead className="sticky top-0 z-[1] bg-background">{headRow}</thead>
+      </>
+    ),
+  };
 }
 
 const parentRowsOf = (monitor: RunMonitor, block: TableBlock) => block.vs ? monitor.parent?.rows?.[block.table] ?? null : null;
@@ -127,18 +148,19 @@ export const newestFirst = (monitor: RunMonitor, block: TableBlock) => parentRow
 
 const ROW_HEIGHT = 37;
 
-type AllRowsProps = Columns & { lines: Line[]; rows: Row[]; title: string };
+type AllRowsProps = Columns & { lines: Line[]; rows: Row[]; title: string; name: string };
 
 function AllRows(props: AllRowsProps) {
   const [returns, setReturns] = useState(0);
   return <RowBox key={returns} {...props} returned={returns > 0} onNewest={() => setReturns(returns + 1)} />;
 }
 
-function RowBox({ lines, rows, title, returned, onNewest, ...columns }: AllRowsProps & { returned: boolean; onNewest: () => void }) {
+function RowBox({ lines, rows, title, name, returned, onNewest, ...columns }: AllRowsProps & { returned: boolean; onNewest: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [held, setHeld] = useState<{ lines: Line[]; newest: Row | undefined } | null>(null);
-  const shown = held?.lines ?? lines;
-  const showChange = hasChange(shown, columns.columns[1]);
+  const unsorted = held?.lines ?? lines;
+  const showChange = hasChange(unsorted, columns.columns[1]);
+  const { rows: shown, style, head } = useLineTable(name, unsorted, { ...columns, showChange });
   const arrived = held ? arrivedAfter(rows, held.newest) : 0;
 
   const virtualizer = useVirtualizer({
@@ -172,10 +194,10 @@ function RowBox({ lines, rows, title, returned, onNewest, ...columns }: AllRowsP
         aria-label={m.run_table_every_row({ title: autoDir(title) })}
         tabIndex={0}
         onScroll={onScroll}
-        className="max-h-96 overflow-y-auto rounded-sm [overflow-anchor:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"
+        className="max-h-96 overflow-auto rounded-sm [overflow-anchor:none] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus"
       >
-        <table className="w-full table-fixed border-collapse text-sm" aria-rowcount={shown.length + 1}>
-          <Head {...columns} showChange={showChange} />
+        <table className="w-full table-fixed border-collapse text-sm" style={style} aria-rowcount={shown.length + 1}>
+          {head}
           <tbody>
             {before > 0 && <tr aria-hidden="true" style={{ height: before }} />}
             {items.map((item) => <PageRow key={item.key} {...shown[item.index]} {...columns} showChange={showChange} index={item.index} measure={virtualizer.measureElement} />)}
@@ -193,6 +215,21 @@ function RowBox({ lines, rows, title, returned, onNewest, ...columns }: AllRowsP
           {(new Intl.PluralRules(getLocale()).select(arrived) === "one" ? m.run_table_new_rows_one : m.run_table_new_rows_other)({ count: count(arrived) })}
         </button>
       )}
+    </div>
+  );
+}
+
+function NewestRows({ lines, name, ...columns }: Columns & { lines: Line[]; name: string }) {
+  const showChange = hasChange(lines, columns.columns[1]);
+  const { rows, style, head } = useLineTable(name, lines, { ...columns, showChange });
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full table-fixed border-collapse text-sm" style={style}>
+        {head}
+        <tbody>
+          {rows.map((line) => <PageRow key={keyOf(line.id)} {...line} {...columns} showChange={showChange} />)}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -235,18 +272,11 @@ export function Table({ monitor, block, size, live, title }: { monitor: RunMonit
 
   const newest = Math.max(1, block.last ?? NEWEST);
   const shown = lines.slice(0, newest);
-  const showChange = hasChange(shown, block.columns[1]);
+  const name = `run-table:${block.table}`;
   const columns = { columns: block.columns, signals, vs, byNewest: newestFirst(monitor, block) };
   return (
     <div>
-      {all ? <AllRows lines={lines} rows={rows} title={title} {...columns} /> : (
-        <table className="w-full table-fixed border-collapse text-sm">
-          <Head {...columns} showChange={showChange} />
-          <tbody>
-            {shown.map((line) => <PageRow key={keyOf(line.id)} {...line} {...columns} showChange={showChange} />)}
-          </tbody>
-        </table>
-      )}
+      {all ? <AllRows lines={lines} rows={rows} title={title} name={name} {...columns} /> : <NewestRows lines={shown} name={name} {...columns} />}
       {lines.length > newest && (
         <button
           type="button"

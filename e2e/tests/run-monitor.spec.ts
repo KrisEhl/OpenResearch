@@ -304,6 +304,12 @@ test('a run with a metric and virtualized rows follows live updates and holds sc
   const latest = latestRun(page)
   const box = latest.getByRole('region', { name: /every row/ })
   await expect.poll(() => column(latest.getByRole('table'), 'name')).toEqual(Array.from({ length: 10 }, (_, i) => `item ${2000 - i}`))
+  const nameHead = latest.getByRole('columnheader', { name: 'name' }).getByRole('button')
+  await nameHead.click()
+  await expect.poll(() => column(latest.getByRole('table'), 'name')).toEqual(Array.from({ length: 10 }, (_, i) => `item ${1991 + i}`))
+  await nameHead.click()
+  await nameHead.click()
+  await expect.poll(() => column(latest.getByRole('table'), 'name')).toEqual(Array.from({ length: 10 }, (_, i) => `item ${2000 - i}`))
   await latest.getByRole('button', { name: /^Show all \W?[\d,]+\W? rows$/ }).click()
   await expect(box).toBeVisible()
 

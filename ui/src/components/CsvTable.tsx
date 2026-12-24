@@ -1,7 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   columnFilteringFeature,
-  columnResizingFeature,
   columnSizingFeature,
   createFilteredRowModel,
   createSortedRowModel,
@@ -13,14 +12,14 @@ import {
   useTable,
   type ColumnDef,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FILE_PREVIEW_BYTES } from "../api";
 import { detectDelimiter, parseCsv } from "../csv";
 import { fmtBytes } from "../i18n";
 import { m } from "../paraglide/messages.js";
 import type { FileScrollPosition } from "./FileViewer";
-import { Input } from "./ui";
+import { ColumnResizer, Input, SortArrow } from "./ui";
 
 const HEADER_HEIGHT = 32;
 const ROW_HEIGHT = 28;
@@ -31,7 +30,6 @@ const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
 const features = tableFeatures({
   columnSizingFeature,
-  columnResizingFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic },
@@ -102,7 +100,6 @@ export function CsvTable({
     features,
     columns,
     data: body,
-    columnResizeMode: "onChange",
     globalFilterFn: includesCell,
     getColumnCanGlobalFilter: () => true,
     state: { globalFilter },
@@ -215,18 +212,16 @@ export function CsvTable({
                       onClick={column.getToggleSortingHandler()}
                     >
                       <span className="min-w-0 truncate">{labels[index]}</span>
-                      {sorted === "desc" ? (
-                        <ArrowDown size={12} className="shrink-0" />
-                      ) : (
-                        <ArrowUp size={12} className={`shrink-0 ${sorted ? "" : "opacity-0 group-hover:opacity-40"}`} />
-                      )}
+                      <SortArrow sorted={sorted} />
                     </button>
-                    <div
-                      aria-hidden="true"
-                      className={`absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-resizer-hover ${column.getIsResizing() ? "bg-resizer-hover" : ""}`}
-                      onMouseDown={header.getResizeHandler()}
-                      onTouchStart={header.getResizeHandler()}
-                      onDoubleClick={() => column.resetSize()}
+                    <ColumnResizer
+                      column={labels[index]}
+                      width={column.getSize()}
+                      measure={() => column.getSize()}
+                      onChange={(width) => {
+                        if (width === null) column.resetSize();
+                        else table.setColumnSizing((sizes) => ({ ...sizes, [column.id]: Math.max(width, MIN_COLUMN_WIDTH) }));
+                      }}
                     />
                   </div>
                 );

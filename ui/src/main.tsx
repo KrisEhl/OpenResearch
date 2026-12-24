@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { AppRoot } from "./AppRoot";
 import { getLocale } from "./paraglide/runtime.js";
 import "./chatWidth";
+import "./overflowTips";
 import "./tailwind.css";
 
 const locale = getLocale();

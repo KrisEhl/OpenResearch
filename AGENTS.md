@@ -105,7 +105,7 @@ Lint rules have no exceptions. Never add a comment or attribute that silences on
 ## Code
 
 - Fewer moving parts. Add a helper, field, type or abstraction only when it removes real duplication or encodes an invariant; inline one-caller helpers; derive values instead of storing copies; delete dead code on the way.
-- Use what exists before adding: the platform API before a native bridge, `createDialogs` in `ui/src/dialog.tsx` before any other dialog, the primitives in `ui/src/components/ui/` before new ones, a sibling's flow before a new one. A new dependency, or a diff that only adds, needs its reason in the PR.
+- Use what exists before adding: the platform API before a native bridge, `createDialogs` in `ui/src/dialog.tsx` before any other dialog, the primitives in `ui/src/components/ui/` before new ones, `DataTable` there for every table in a tab ([FORK_CHANGES.md](FORK_CHANGES.md#working-on-this-fork)), a sibling's flow before a new one. A new dependency, or a diff that only adds, needs its reason in the PR.
 - UI work follows the skills in `.agents/skills/`: `orx-flows`, `orx-copy`, `orx-look`, `orx-testing`, `orx-accessibility`. `pnpm install` in `ui/` links them for Claude Code; a harness without skills reads them as files.
 - UI text goes through Paraglide, with each new key in every catalog in `ui/messages/`. Style with theme tokens (`bg-background`, `text-subtext`), never raw colors.
 - Comments on source code should not be written or edited by an agent. A human should explicitly ask for either of those. One exception: an agent may write and edit doc comments on clap types (anything deriving `Parser`, `Subcommand`, `Args` or `ValueEnum`), because they are `orx --help` text, not comments.

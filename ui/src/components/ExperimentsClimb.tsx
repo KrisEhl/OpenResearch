@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { m } from "../paraglide/messages.js";
 import { ltr } from "../i18n";
 import { fmtNumber, type Run } from "../api";
@@ -12,7 +13,8 @@ import { StatusBadge } from "./StatusBadge";
 import { RunTiming } from "./RunTiming";
 import { useBoxSize } from "./run/useBoxSize";
 import { ticks } from "./run/blocks/Chart";
-import { SEGMENTED_CLASS_NAME } from "./ui";
+import { Button, DataTable, SEGMENTED_CLASS_NAME, type DataColumn } from "./ui";
+import { useStored } from "../stored";
 import { ResizeHandle } from "./ResizeHandle";
 import { MainMetricMenu } from "./MainMetricMenu";
 
@@ -52,17 +54,44 @@ const HOVER_RADIUS = 18;
 const TICK = 4;
 const LIST_HEIGHT_KEY = "orx:experiments-climb-list-height";
 const LIST_MIN_HEIGHT = 96;
-const COLUMN_WIDTHS_KEY = "orx:experiments-climb-column-widths";
-const COLUMN_MIN_WIDTH = 24;
-const COLUMN_STEP = 16;
-const RESIZABLE_COLUMNS = 5;
-const LAST_COLUMN_MIN_WIDTH = 96;
+const RANGE_KEY = "orx:experiments-climb-range:";
+const VALUE_RANGE_KEY = "orx:experiments-climb-value-range:";
+const AXIS_KEY = "orx:experiments-climb-axis";
 const Y_TICK_SPACING = 56;
 const X_TICK_SPACING = 80;
 const TIME_TICK_SPACING = 120;
 const SEGMENTED = `${SEGMENTED_CLASS_NAME} flex-none [&_button]:px-2 [&_button]:text-xs`;
 const HEAD_ROW = "[&_th]:h-8 [&_th]:px-2 [&_th]:font-normal [&_th:first-child]:ps-5 [&_th:last-child]:pe-5";
 const BODY_ROW = "cursor-pointer border-t border-divider-subtle [&_td]:h-8 [&_td]:px-2 [&_td:first-child]:ps-5 [&_td:last-child]:pe-5 hover:bg-surface";
+
+interface ShownRange {
+  from: number | null;
+  to: number | null;
+}
+
+interface ValueRange {
+  lo: number;
+  hi: number;
+}
+
+const isRecord = (saved: unknown): saved is Record<string, unknown> => typeof saved === "object" && saved !== null;
+
+function savedRange(saved: unknown): ShownRange | null {
+  if (!isRecord(saved)) return null;
+  const end = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null);
+  const range = { from: end(saved.from), to: end(saved.to) };
+  return range.from === null && range.to === null ? null : range;
+}
+
+function savedValueRange(saved: unknown): ValueRange | null {
+  if (!isRecord(saved)) return null;
+  const { lo, hi } = saved;
+  return typeof lo === "number" && typeof hi === "number" && Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? { lo, hi } : null;
+}
+
+const savedAxis = (saved: unknown): Axis | null => (saved === "experiment" || saved === "time" ? saved : null);
+
+const savedHeight = (saved: unknown) => (typeof saved === "number" && saved > 0 ? saved : null);
 
 const titleOf = (experiment: LocalExperiment) => experiment.title || experiment.slug;
 
@@ -175,71 +204,6 @@ function Choices<T extends string>({ label, value, choices, onChange }: { label:
   );
 }
 
-function ColumnResizer({ label, width, measure, onChange }: { label: string; width: number | null; measure: () => number; onChange: (width: number | null) => void }) {
-  const drag = useRef<{ x: number; width: number; sign: number } | null>(null);
-  const sign = (element: Element) => (getComputedStyle(element).direction === "rtl" ? -1 : 1);
-  return (
-    <span
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={label}
-      aria-valuemin={COLUMN_MIN_WIDTH}
-      aria-valuenow={width ?? undefined}
-      title={m.chat_resize_composer_hint()}
-      tabIndex={0}
-      className="absolute inset-y-0 end-0 w-1.5 cursor-col-resize touch-none select-none outline-none hover:bg-resizer-hover focus-visible:bg-resizer-hover"
-      onPointerDown={(event) => {
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { x: event.clientX, width: measure(), sign: sign(event.currentTarget) };
-      }}
-      onPointerMove={(event) => {
-        const { current } = drag;
-        if (current) onChange(Math.max(COLUMN_MIN_WIDTH, Math.round(current.width + current.sign * (event.clientX - current.x))));
-      }}
-      onPointerUp={() => { drag.current = null; }}
-      onPointerCancel={() => { drag.current = null; }}
-      onClick={(event) => event.stopPropagation()}
-      onDoubleClick={() => onChange(null)}
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        event.stopPropagation();
-        const delta = (event.key === "ArrowRight" ? COLUMN_STEP : -COLUMN_STEP) * sign(event.currentTarget);
-        onChange(Math.max(COLUMN_MIN_WIDTH, measure() + delta));
-      }}
-    />
-  );
-}
-
-function Row({ ordinal, title, open, active, onHover, onFocus, children }: { ordinal: number; title: string; open: (intent: TabOpenIntent) => void; active?: boolean; onHover?: (on: boolean) => void; onFocus?: (on: boolean) => void; children: ReactNode }) {
-  return (
-    <tr
-      className={`${BODY_ROW} ${active ? "bg-surface" : ""}`}
-      onMouseEnter={onHover && (() => onHover(true))}
-      onMouseLeave={onHover && (() => onHover(false))}
-      onClick={() => open("preview")}
-      onDoubleClick={() => open("keepOpen")}
-    >
-      <td className="text-end tabular-nums text-ink-subtext">{fmtNumber(ordinal)}</td>
-      <td className="max-w-0">
-        <button
-          type="button"
-          data-keyboard-item
-          dir="auto"
-          className="block w-full truncate text-start text-text focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-2"
-          onFocus={onFocus && (() => onFocus(true))}
-          onBlur={onFocus && (() => onFocus(false))}
-          {...tabOpenGestureHandlers<HTMLButtonElement>(open, { stopPropagation: true })}
-        >
-          {title}
-        </button>
-      </td>
-      {children}
-    </tr>
-  );
-}
-
 export function ExperimentsClimb({
   measured,
   onOpen,
@@ -252,48 +216,24 @@ export function ExperimentsClimb({
   onMetric: (metric: MainMetric | null) => void;
 }) {
   const { label, spec, better, readings, missing, total } = measured;
-  const [axis, setAxis] = useState<Axis>("experiment");
+  const [chosenAxis, setAxis] = useStored(AXIS_KEY, savedAxis);
+  const axis = chosenAxis ?? "experiment";
+  const projectId = readings.at(0)?.experiment.projectId ?? "";
+  const rangeKey = RANGE_KEY + projectId;
+  const valueRangeKey = `${VALUE_RANGE_KEY}${projectId}:${label}`;
+  const [savedShown, saveShown] = useStored(rangeKey, savedRange);
+  const range: ShownRange = savedShown ?? { from: null, to: null };
+  const setRange = (next: ShownRange) => saveShown(next.from === null && next.to === null ? null : next);
+  const [zoomed, setValueRange] = useStored(valueRangeKey, savedValueRange);
+  const zoomScope = `${rangeKey}\n${valueRangeKey}`;
+  const [zoomPast, setZoomPast] = useState<{ scope: string; steps: { range: ShownRange; valueRange: ValueRange | null }[] }>({ scope: zoomScope, steps: [] });
+  const zoomHistory = zoomPast.scope === zoomScope ? zoomPast.steps : [];
+  const setZoomHistory = (steps: typeof zoomHistory) => setZoomPast({ scope: zoomScope, steps });
+  const [brush, setBrush] = useState<{ along: "x" | "y"; a: number; b: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number; along: "x" | "y" | null } | null>(null);
+  const clipId = useId();
   const listBox = useRef<HTMLDivElement>(null);
-  const [listHeight, setListHeight] = useState<number | null>(() => {
-    try {
-      return Number(localStorage.getItem(LIST_HEIGHT_KEY)) || null;
-    } catch {
-      return null;
-    }
-  });
-  const resizeList = (next: number | null) => {
-    setListHeight(next);
-    try {
-      if (next === null) localStorage.removeItem(LIST_HEIGHT_KEY);
-      else localStorage.setItem(LIST_HEIGHT_KEY, String(next));
-    } catch {}
-  };
-  const headRow = useRef<HTMLTableRowElement>(null);
-  const [columnWidths, setColumnWidths] = useState<number[] | null>(() => {
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(COLUMN_WIDTHS_KEY) ?? "null");
-      return Array.isArray(saved) && saved.length === RESIZABLE_COLUMNS && saved.every((width) => typeof width === "number" && width >= COLUMN_MIN_WIDTH) ? saved as number[] : null;
-    } catch {
-      return null;
-    }
-  });
-  const resizeColumns = (next: number[] | null) => {
-    setColumnWidths(next);
-    try {
-      if (next === null) localStorage.removeItem(COLUMN_WIDTHS_KEY);
-      else localStorage.setItem(COLUMN_WIDTHS_KEY, JSON.stringify(next));
-    } catch {}
-  };
-  const measureColumns = () => columnWidths
-    ?? Array.from(headRow.current?.cells ?? []).slice(0, RESIZABLE_COLUMNS).map((cell) => Math.round(cell.getBoundingClientRect().width));
-  const columnResizer = (index: number, column: string) => (
-    <ColumnResizer
-      label={m.experiments_climb_resize_column({ column })}
-      width={columnWidths?.[index] ?? null}
-      measure={() => measureColumns()[index] ?? COLUMN_MIN_WIDTH}
-      onChange={(width) => resizeColumns(width === null ? null : measureColumns().map((old, at) => (at === index ? width : old)))}
-    />
-  );
+  const [listHeight, resizeList] = useStored(LIST_HEIGHT_KEY, savedHeight);
   const points = useMemo(() => climb(readings, better), [readings, better]);
   const [boxRef, { width, height }] = useBoxSize<HTMLDivElement>();
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -314,12 +254,32 @@ export function ExperimentsClimb({
   const hover = (point: Measured) => (on: boolean) => setHoverId(on ? point.experiment.id : null);
   const focus = (point: Measured) => (on: boolean) => setFocusId(on ? point.experiment.id : null);
 
+  const from = Math.min(Math.max(range.from ?? 1, 1), total);
+  const to = Math.min(Math.max(range.to ?? total, from), total);
+  const shown = points.filter((point) => point.ordinal >= from && point.ordinal <= to);
+  const shownKept = shown.filter((point) => point.kept);
+  const before = kept.filter((point) => point.ordinal < from).at(-1);
+  const scaled = shown.length > 0 ? shown : points;
   const innerHeight = Math.max(0, height - MARGIN.top - MARGIN.bottom);
-  const values = points.map((point) => point.value);
+  const values = [...scaled, ...(before && shown.length > 0 ? [before] : [])].map((point) => point.value);
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   const pad = (hi - lo) * 0.06 || Math.abs(hi) * 0.01 || 0.5;
-  const [yLo, yHi] = [lo - pad, hi + pad];
+  const [yLo, yHi] = zoomed ? [zoomed.lo, zoomed.hi] : [lo - pad, hi + pad];
+  const remember = () => setZoomHistory([...zoomHistory, { range, valueRange: zoomed }]);
+  const outsideCount = zoomed ? shown.filter((point) => point.value < yLo || point.value > yHi).length : 0;
+  const showAll = () => {
+    remember();
+    setRange({ from: null, to: null });
+    setValueRange(null);
+  };
+  useHotkey("Mod+Z", () => {
+    const last = zoomHistory.at(-1);
+    if (!last) return;
+    setZoomHistory(zoomHistory.slice(0, -1));
+    setRange(last.range);
+    setValueRange(last.valueRange);
+  }, { enabled: zoomHistory.length > 0, ignoreInputs: true, conflictBehavior: "allow" });
   const yTicks = ticks(yLo, yHi, Math.max(2, Math.floor(innerHeight / Y_TICK_SPACING))).filter((tick) => tick >= yLo && tick <= yHi);
   const scale = spec.scale ?? 1;
   const tickStep = yTicks.length > 1 ? Math.abs((yTicks[1] - yTicks[0]) * scale) : 0;
@@ -332,10 +292,10 @@ export function ExperimentsClimb({
   const tickText = (tick: number) => tickFormat.format(tick * scale);
   const start = MARGIN.start + Math.max(0, ...yTicks.map((tick) => tickText(tick).length)) * CHAR_WIDTH + 12;
   const innerWidth = Math.max(0, width - start - MARGIN.end);
-  const times = points.map((point) => point.at);
+  const times = scaled.map((point) => point.at);
   const [firstAt, lastAt] = [Math.min(...times), Math.max(Math.max(...times), Math.min(...times) + 60_000)];
   const xPad = axis === "time" ? (lastAt - firstAt) * 0.02 : 0.3;
-  const [xLo, xHi] = axis === "time" ? [firstAt - xPad, lastAt + xPad] : [1 - xPad, Math.max(total, 2) + xPad];
+  const [xLo, xHi] = axis === "time" ? [firstAt - xPad, lastAt + xPad] : [from - xPad, Math.max(to, from + 1) + xPad];
   const xOf = (point: Measured) => (axis === "time" ? point.at : point.ordinal);
   const xAt = (value: number) => start + ((value - xLo) / (xHi - xLo)) * innerWidth;
   const x = (point: Measured) => xAt(xOf(point));
@@ -345,19 +305,19 @@ export function ExperimentsClimb({
   const xLabel = (tick: number) => (axis === "time" ? timeFormat.format(tick) : fmtNumber(tick));
   const xTicks = (axis === "time"
     ? Array.from({ length: timeSteps + 1 }, (_, index) => firstAt + ((lastAt - firstAt) * index) / timeSteps)
-    : ticks(1, Math.max(total, 2), Math.max(2, Math.floor(innerWidth / X_TICK_SPACING))).filter((tick) => Number.isInteger(tick) && tick >= 1)
+    : ticks(from, Math.max(to, from + 1), Math.max(2, Math.floor(innerWidth / X_TICK_SPACING))).filter((tick) => Number.isInteger(tick) && tick >= from && tick <= Math.max(to, from + 1))
   ).filter((tick, index, all) => index === 0 || xLabel(tick) !== xLabel(all[index - 1]));
 
   const stairPoints: Measured[] = [];
-  for (const point of points.filter((candidate) => candidate.run.status === "done").sort((a, b) => x(a) - x(b))) {
-    const last = stairPoints.at(-1);
+  for (const point of shown.filter((candidate) => candidate.run.status === "done").sort((a, b) => x(a) - x(b))) {
+    const last = stairPoints.at(-1) ?? before;
     if (!last || (better === "lower" ? point.value < last.value : point.value > last.value)) stairPoints.push(point);
   }
-  const stair = stairPoints.length === 0
+  const stair = stairPoints.length === 0 && !(before && shown.length > 0)
     ? null
-    : `${stairPoints.map((point, index) => (index === 0 ? `M${x(point)} ${y(point.value)}` : `H${x(point)} V${y(point.value)}`)).join(" ")} H${xAt(xHi)}`;
+    : `${before && shown.length > 0 ? `M${xAt(xLo)} ${y(before.value)} ` : ""}${stairPoints.map((point, index) => (index === 0 && !before ? `M${x(point)} ${y(point.value)}` : `H${x(point)} V${y(point.value)}`)).join(" ")} H${xAt(xHi)}`;
   const labels: { point: Measured; text: string; delta: string; left: number; base: number; right: number }[] = [];
-  const biggest = kept
+  const biggest = shownKept
     .filter((point) => point.bestBefore !== null)
     .sort((a, b) => Math.abs(gain(b) ?? 0) - Math.abs(gain(a) ?? 0))
     .slice(0, LABEL_COUNT);
@@ -375,9 +335,9 @@ export function ExperimentsClimb({
     labels.push({ point, text, delta, left, base, right });
   }
 
-  const hovered = points.find((point) => point.experiment.id === (hoverId ?? focusId)) ?? null;
+  const hovered = shown.find((point) => point.experiment.id === (hoverId ?? focusId)) ?? null;
   const step = (event: KeyboardEvent<HTMLDivElement>) => {
-    const order = [...points].sort((a, b) => x(a) - x(b));
+    const order = [...shown].sort((a, b) => x(a) - x(b));
     const at = order.findIndex((point) => point.experiment.id === focusId);
     const keys: Record<string, number> = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: order.length - 1 };
     if (event.key in keys) {
@@ -385,6 +345,10 @@ export function ExperimentsClimb({
       const next = order.at(Math.min(order.length - 1, Math.max(0, at < 0 && event.key === "ArrowLeft" ? order.length - 1 : keys[event.key])));
       setHoverId(null);
       setFocusId(next?.experiment.id ?? null);
+    } else if (event.key === "Escape" && (range.from !== null || range.to !== null || zoomed)) {
+      event.preventDefault();
+      event.stopPropagation();
+      showAll();
     } else if ((event.key === "Enter" || event.key === " ") && hovered) {
       event.preventDefault();
       onOpen(hovered.experiment, event.key === "Enter" && (event.metaKey || event.ctrlKey) ? "keepOpen" : "preview");
@@ -393,7 +357,8 @@ export function ExperimentsClimb({
   const pointAt = (clientX: number, clientY: number, box: DOMRect) => {
     let found: Measured | null = null;
     let distance = HOVER_RADIUS;
-    for (const point of points) {
+    for (const point of shown) {
+      if (point.value < yLo || point.value > yHi) continue;
       const d = Math.hypot(x(point) - (clientX - box.left), y(point.value) - (clientY - box.top));
       if (d < distance) {
         distance = d;
@@ -406,8 +371,117 @@ export function ExperimentsClimb({
     const point = pointAt(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
     if (point) onOpen(point.experiment, intent);
   };
+  const zoomTo = (a: number, b: number) => {
+    const valueAt = (px: number) => xLo + ((px - start) / (innerWidth || 1)) * (xHi - xLo);
+    const [lo, hi] = [valueAt(Math.min(a, b)), valueAt(Math.max(a, b))];
+    const inside = shown.filter((point) => xOf(point) >= lo && xOf(point) <= hi).map((point) => point.ordinal);
+    const next = axis === "time"
+      ? (inside.length > 0 ? { from: Math.min(...inside), to: Math.max(...inside) } : null)
+      : { from: Math.max(from, Math.ceil(lo)), to: Math.min(to, Math.floor(hi)) };
+    if (next && next.from <= next.to) remember();
+    if (next && next.from <= next.to) setRange({ from: next.from === 1 ? null : next.from, to: next.to === total ? null : next.to });
+  };
+  const zoomValuesTo = (a: number, b: number) => {
+    const valueAt = (px: number) => yLo + (1 - (px - MARGIN.top) / (innerHeight || 1)) * (yHi - yLo);
+    const [low, high] = [valueAt(Math.max(a, b)), valueAt(Math.min(a, b))];
+    if (high > low) remember();
+    if (high > low) setValueRange({ lo: low, hi: high });
+  };
+  const brushTo = (clientX: number, clientY: number) => {
+    const { current } = drag;
+    if (!current) return null;
+    if (!current.along) {
+      const [dx, dy] = [Math.abs(clientX - current.x), Math.abs(clientY - current.y)];
+      if (Math.max(dx, dy) < 5) return null;
+      current.along = dy > dx ? "y" : "x";
+    }
+    if (current.along === "x") {
+      const clamp = (px: number) => Math.min(Math.max(px - current.left, start), start + innerWidth);
+      return { along: "x" as const, a: clamp(current.x), b: clamp(clientX) };
+    }
+    const clamp = (px: number) => Math.min(Math.max(px - current.top, MARGIN.top), MARGIN.top + innerHeight);
+    return { along: "y" as const, a: clamp(current.y), b: clamp(clientY) };
+  };
   const axisLabel = axis === "time" ? m.experiments_climb_axis_time() : m.experiments_climb_axis();
 
+  type ListRow = (typeof rows)[number];
+  const experimentOf = (row: ListRow) => (row.entry ? row.entry.experiment : row.point.experiment);
+  const openRow = (row: ListRow) => (intent: TabOpenIntent) => {
+    if (row.entry?.run) onOpenLogs(row.entry.experiment, row.entry.run.id, intent);
+    else onOpen(experimentOf(row), intent);
+  };
+  const settled = (row: ListRow) => (row.point && !row.point.live && !row.point.tentative ? row.point : null);
+  const stepOf = (row: ListRow) => {
+    const point = settled(row);
+    return point ? gain(point) : null;
+  };
+  const changeOf = (row: ListRow) => {
+    const point = settled(row);
+    return point && point !== baseline ? sinceBaseline(point.value) : null;
+  };
+  const quiet = (text: string) => ({ text, node: <span className="text-ink-subtext">{text}</span> });
+  const statusOf = ({ point, entry }: ListRow): { text: string; node: ReactNode } => {
+    if (entry) {
+      if (!entry.run) return quiet(m.experiments_climb_not_run());
+      if (entry.unavailable) return quiet(m.experiments_climb_result_unavailable());
+      return { text: entry.run.status, node: <StatusBadge {...runDisplay(entry.run)} className="text-xs" /> };
+    }
+    if (point.live) return { text: point.run.status, node: <StatusBadge {...runDisplay(point.run)} className="text-xs" /> };
+    if (point.tentative) return quiet(m.experiments_climb_loading());
+    if (point === baseline) return quiet(m.experiments_climb_baseline());
+    if (point.kept) return { text: m.experiments_climb_legend_kept(), node: <span className="text-ink-green">{m.experiments_climb_legend_kept()}</span> };
+    return quiet(m.experiments_climb_legend_discarded());
+  };
+  const columns: DataColumn<ListRow>[] = [
+    { id: "ordinal", label: "#", sort: (row) => row.ordinal, end: true, className: "w-10", cellClassName: "tabular-nums text-ink-subtext", cell: (row) => fmtNumber(row.ordinal) },
+    {
+      id: "experiment",
+      label: m.experiments_climb_axis(),
+      sort: (row) => titleOf(experimentOf(row)),
+      className: "w-2/5",
+      cellClassName: "max-w-0",
+      cell: (row) => {
+        const { point } = row;
+        return (
+          <button
+            type="button"
+            data-keyboard-item
+            dir="auto"
+            className="block w-full truncate text-start text-text focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus focus-visible:outline-offset-2"
+            onFocus={point ? () => focus(point)(true) : undefined}
+            onBlur={point ? () => focus(point)(false) : undefined}
+            {...tabOpenGestureHandlers<HTMLButtonElement>(openRow(row), { stopPropagation: true })}
+          >
+            {titleOf(experimentOf(row))}
+          </button>
+        );
+      },
+    },
+    { id: "status", label: m.experiments_climb_col_status(), sort: (row) => statusOf(row).text, cellClassName: "truncate", cell: (row) => statusOf(row).node },
+    { id: "value", label, head: label.replace(/\s*[([].*$/, "") || label, sort: (row) => row.point?.value, end: true, className: "max-w-48", cellClassName: "tabular-nums text-text", cell: (row) => (row.point ? fmt(row.point.value) : "") },
+    {
+      id: "gain",
+      label: m.experiments_climb_col_gain(),
+      sort: stepOf,
+      end: true,
+      cellClassName: "tabular-nums",
+      cell: (row) => {
+        const step = stepOf(row);
+        return step === null ? "" : <span className={row.point?.kept ? "text-ink-green" : "text-ink-subtext"}>{ltr(signed(step))}</span>;
+      },
+    },
+    {
+      id: "change",
+      label: m.experiments_climb_col_total(),
+      sort: changeOf,
+      end: true,
+      cellClassName: "tabular-nums text-ink-subtext",
+      cell: (row) => {
+        const change = changeOf(row);
+        return change === null ? "" : ltr(percent.format(change));
+      },
+    },
+  ];
   return (
     <div className="absolute inset-0 flex flex-col bg-background">
       <div className="flex flex-col gap-3 px-5 pt-4 pb-1">
@@ -423,25 +497,55 @@ export function ExperimentsClimb({
             choices={[{ id: "experiment", label: m.experiments_climb_axis() }, { id: "time", label: m.experiments_climb_axis_time() }]}
           />
         </div>
-        <p role="status" className="m-0 flex min-h-4 gap-4 text-xs text-ink-subtext">
+        <p role="status" className="m-0 flex min-h-6 items-center gap-4 text-xs text-ink-subtext">
           {liveCount > 0 && <span>{m.experiments_climb_running()} <span className="tabular-nums text-text">{fmtNumber(liveCount)}</span></span>}
           {loadingCount > 0 && <span>{m.experiments_climb_loading()} <span className="tabular-nums text-text">{fmtNumber(loadingCount)}</span></span>}
+          {outsideCount > 0 && <span>{m.experiments_climb_outside_zoom()} <span className="tabular-nums text-text">{fmtNumber(outsideCount)}</span></span>}
+          {(range.from !== null || range.to !== null || zoomed) && <Button type="button" size="small" className="ms-auto" onClick={showAll}>{m.experiments_climb_range_reset()}</Button>}
         </p>
       </div>
       <div
         ref={boxRef}
         dir="ltr"
-        className={`relative min-h-40 flex-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus focus-visible:-outline-offset-2 ${hovered ? "cursor-pointer" : ""}`}
+        className={`relative min-h-40 flex-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus focus-visible:-outline-offset-2 ${hovered ? "cursor-pointer" : "cursor-crosshair"} touch-none select-none`}
         tabIndex={0}
         role="group"
         aria-label={axis === "time" ? m.experiments_climb_chart_label_time({ label }) : m.experiments_climb_chart_label({ label })}
-        aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter"
+        aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Meta+Z Control+Z"
         onKeyDown={step}
         onBlur={() => setFocusId(null)}
         onMouseMove={(event) => setHoverId(pointAt(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())?.experiment.id ?? null)}
         onMouseLeave={() => setHoverId(null)}
-        onClick={(event) => openAt(event, "preview")}
-        onDoubleClick={(event) => openAt(event, "keepOpen")}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          drag.current = { x: event.clientX, y: event.clientY, left: box.left, top: box.top, along: null };
+        }}
+        onPointerMove={(event) => {
+          const next = brushTo(event.clientX, event.clientY);
+          if (!next) return;
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId);
+          setBrush(next);
+        }}
+        onPointerUp={(event) => {
+          const done = brushTo(event.clientX, event.clientY);
+          if (done?.along === "x") zoomTo(done.a, done.b);
+          else if (done) zoomValuesTo(done.a, done.b);
+          setBrush(null);
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+          setBrush(null);
+        }}
+        onClick={(event) => {
+          const moved = drag.current?.along;
+          drag.current = null;
+          if (!moved) openAt(event, "preview");
+        }}
+        onDoubleClick={(event) => {
+          if (pointAt(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())) openAt(event, "keepOpen");
+          else showAll();
+        }}
       >
         {width > 0 && height > 0 && (
           <svg width={width} height={height} aria-hidden="true" className="absolute inset-0 overflow-visible text-xs">
@@ -463,11 +567,27 @@ export function ExperimentsClimb({
               </g>
             ))}
             <text x={start + innerWidth / 2} y={MARGIN.top + innerHeight + LINE * 2 - 2} textAnchor="middle" className="fill-ink-subtext">{axisLabel}</text>
+            {brush?.along === "x" && (
+              <g>
+                <rect x={Math.min(brush.a, brush.b)} y={MARGIN.top} width={Math.abs(brush.b - brush.a)} height={innerHeight} fill="var(--mark-blue)" fillOpacity="0.12" />
+                <line x1={brush.a} x2={brush.a} y1={MARGIN.top} y2={MARGIN.top + innerHeight} stroke="var(--mark-blue)" shapeRendering="crispEdges" />
+                <line x1={brush.b} x2={brush.b} y1={MARGIN.top} y2={MARGIN.top + innerHeight} stroke="var(--mark-blue)" shapeRendering="crispEdges" />
+              </g>
+            )}
+            {brush?.along === "y" && (
+              <g>
+                <rect x={start} y={Math.min(brush.a, brush.b)} width={innerWidth} height={Math.abs(brush.b - brush.a)} fill="var(--mark-blue)" fillOpacity="0.12" />
+                <line x1={start} x2={start + innerWidth} y1={brush.a} y2={brush.a} stroke="var(--mark-blue)" shapeRendering="crispEdges" />
+                <line x1={start} x2={start + innerWidth} y1={brush.b} y2={brush.b} stroke="var(--mark-blue)" shapeRendering="crispEdges" />
+              </g>
+            )}
+            {zoomed && <clipPath id={clipId}><rect x={start} y={MARGIN.top} width={innerWidth} height={innerHeight} /></clipPath>}
+            <g clipPath={zoomed ? `url(#${clipId})` : undefined}>
             {stair && <path d={stair} fill="none" stroke="var(--mark-green)" strokeWidth="1.75" />}
-            {points.filter((point) => !point.kept && !point.live).map((point) => (
+            {shown.filter((point) => !point.kept && !point.live).map((point) => (
               <circle key={point.experiment.id} cx={x(point)} cy={y(point.value)} r={point === hovered ? 4.5 : 3} fill={point === hovered ? "var(--text)" : "var(--subtext)"} />
             ))}
-            {points.filter((point) => point.live).map((point) => (
+            {shown.filter((point) => point.live).map((point) => (
               <circle key={point.experiment.id} cx={x(point)} cy={y(point.value)} r={point === hovered ? 5.5 : 4.5} fill="var(--base)" stroke="var(--mark-blue)" strokeWidth="1.75" strokeDasharray="2.5 1.5" className="motion-safe:animate-[or-pulse_1.2s_ease-in-out_infinite]" />
             ))}
             {labels.map(({ point, text, delta, left, base }) => (
@@ -476,13 +596,14 @@ export function ExperimentsClimb({
                 <tspan dx="6" className="fill-ink-subtext tabular-nums">{ltr(delta)}</tspan>
               </text>
             ))}
-            {best && <circle cx={x(best)} cy={y(best.value)} r={9} fill="var(--mark-green)" fillOpacity="0.15" stroke="var(--mark-green)" strokeWidth="1.5" />}
-            {kept.map((point) => (
+            {best && shown.includes(best) && <circle cx={x(best)} cy={y(best.value)} r={9} fill="var(--mark-green)" fillOpacity="0.15" stroke="var(--mark-green)" strokeWidth="1.5" />}
+            {shownKept.map((point) => (
               <circle key={point.experiment.id} cx={x(point)} cy={y(point.value)} r={point === hovered ? 5 : 3.5} fill="var(--mark-green)" stroke="var(--base)" />
             ))}
-            {points.filter((point) => point.rerun).map((point) => (
+            {shown.filter((point) => point.rerun).map((point) => (
               <circle key={point.experiment.id} cx={x(point)} cy={y(point.value)} r={7.5} fill="none" stroke="var(--mark-blue)" strokeWidth="1.5" strokeDasharray="2.5 1.5" className="motion-safe:animate-[or-pulse_1.2s_ease-in-out_infinite]" />
             ))}
+            </g>
           </svg>
         )}
         <p aria-live="polite" className="sr-only">{focusId && hovered ? `${m.experiments_climb_number({ number: fmtNumber(hovered.ordinal) })}, ${titleOf(hovered.experiment)}, ${plain(spec, hovered.value)}` : ""}</p>
@@ -524,62 +645,26 @@ export function ExperimentsClimb({
           onChange={resizeList}
         />
       <div className="min-h-0 flex-1 scroll-pt-8 overflow-auto" data-keyboard-list>
-        <table
-          className={`w-full border-collapse text-xs ${columnWidths ? "table-fixed" : ""}`}
-          style={columnWidths ? { minWidth: columnWidths.reduce((sum, width) => sum + width, LAST_COLUMN_MIN_WIDTH) } : undefined}
-          aria-label={m.experiments_climb_list_choice()}
-        >
-          {columnWidths && <colgroup>{columnWidths.map((width, index) => <col key={index} style={{ width }} />)}<col /></colgroup>}
-          <thead className="sticky top-0 bg-background text-ink-subtext">
-            <tr ref={headRow} className={HEAD_ROW}>
-              <th className="relative w-10 text-end">#{columnResizer(0, "#")}</th>
-              <th className="relative w-2/5 text-start">{m.experiments_climb_axis()}{columnResizer(1, m.experiments_climb_axis())}</th>
-              <th className="relative text-start">{m.experiments_climb_col_status()}{columnResizer(2, m.experiments_climb_col_status())}</th>
-              <th dir="auto" title={label} className="relative max-w-48 truncate text-end">{label.replace(/\s*[([].*$/, "") || label}{columnResizer(3, label)}</th>
-              <th className="relative text-end">{m.experiments_climb_col_gain()}{columnResizer(4, m.experiments_climb_col_gain())}</th>
-              <th className="text-end">{m.experiments_climb_col_total()}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ point, entry }) => {
-              if (entry) {
-                const { ordinal, experiment, run, unavailable } = entry;
-                return (
-                  <Row key={experiment.id} ordinal={ordinal} title={titleOf(experiment)} open={(intent) => (run ? onOpenLogs(experiment, run.id, intent) : onOpen(experiment, intent))}>
-                    <td colSpan={4}>
-                      {!run
-                        ? <span className="text-ink-subtext">{m.experiments_climb_not_run()}</span>
-                        : unavailable
-                        ? <span className="text-ink-subtext">{m.experiments_climb_result_unavailable()}</span>
-                        : <StatusBadge {...runDisplay(run)} className="text-xs" />}
-                    </td>
-                  </Row>
-                );
-              }
-              const settled = !point.live && !point.tentative;
-              const step = settled ? gain(point) : null;
-              const change = settled && point !== baseline ? sinceBaseline(point.value) : null;
-              return (
-                <Row key={point.experiment.id} ordinal={point.ordinal} title={titleOf(point.experiment)} open={(intent) => onOpen(point.experiment, intent)} active={point === hovered} onHover={hover(point)} onFocus={focus(point)}>
-                  <td>
-                    {point.live
-                      ? <StatusBadge {...runDisplay(point.run)} className="text-xs" />
-                      : point.tentative
-                      ? <span className="text-ink-subtext">{m.experiments_climb_loading()}</span>
-                      : point === baseline
-                      ? <span className="text-ink-subtext">{m.experiments_climb_baseline()}</span>
-                      : point.kept
-                      ? <span className="text-ink-green">{m.experiments_climb_legend_kept()}</span>
-                      : <span className="text-ink-subtext">{m.experiments_climb_legend_discarded()}</span>}
-                  </td>
-                  <td className="text-end tabular-nums text-text">{fmt(point.value)}</td>
-                  <td className={`text-end tabular-nums ${point.kept ? "text-ink-green" : "text-ink-subtext"}`}>{step === null ? "" : ltr(signed(step))}</td>
-                  <td className="text-end tabular-nums text-ink-subtext">{change === null ? "" : ltr(percent.format(change))}</td>
-                </Row>
-              );
-            })}
-          </tbody>
-        </table>
+        <DataTable
+          name="experiments-climb"
+          label={m.experiments_climb_list_choice()}
+          className="text-xs"
+          headClassName="sticky top-0 bg-background text-ink-subtext"
+          headRowClassName={HEAD_ROW}
+          columns={columns}
+          data={rows}
+          rowKey={(row) => experimentOf(row).id}
+          rowProps={(row) => {
+            const { point } = row;
+            return {
+              className: `${BODY_ROW} ${point && point === hovered ? "bg-surface" : ""}`,
+              onMouseEnter: point ? () => hover(point)(true) : undefined,
+              onMouseLeave: point ? () => hover(point)(false) : undefined,
+              onClick: () => openRow(row)("preview"),
+              onDoubleClick: () => openRow(row)("keepOpen"),
+            };
+          }}
+        />
       </div>
       </div>
     </div>

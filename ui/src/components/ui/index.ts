@@ -1,6 +1,8 @@
 export { Badge } from "./Badge";
 export type { BadgeVariant } from "./Badge";
 export { Button, ButtonLink } from "./Button";
+export { ColumnResizer, DataTable, SortArrow, useDataTable } from "./DataTable";
+export type { DataColumn, DataHead } from "./DataTable";
 export { Dialog, DialogActions, DialogActionsSlot, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./Dialog";
 export { IconButton, IconButtonLink } from "./IconButton";
 export { Input, Textarea } from "./Input";
