@@ -40,6 +40,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 | 2026-12-27 | A chat starts fresh from the research record | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
 | 2026-12-27 | The record holds duties and decisions and is checked against runs | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
 | 2026-12-27 | Checkpoints, stuck runs and restart by the user only | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
+| 2026-12-27 | Runs go to any machine with room and stop when hours end | [`63895ad7`](https://github.com/KrisEhl/OpenResearch/commit/63895ad7) |
 | 2026-12-27 | Runs queue for cores and GPUs per machine | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
 | 2026-12-24 | Merged upstream v0.3.0 | [`46cf9b45`](https://github.com/KrisEhl/OpenResearch/commit/46cf9b45) |
 | 2026-12-22 | Every table in a tab sorts and resizes | [`56015a23`](https://github.com/KrisEhl/OpenResearch/commit/56015a23) |
@@ -89,6 +90,14 @@ Files: `crates/projects/src/research.rs`, `crates/runs/src/commands/record.rs`, 
 Every queued run gets `ORX_ATTEMPT` and `ORX_CHECKPOINT_DIR`, a folder that outlives the run; `orx exp run --resumable` says the run continues from it, and for an ssh machine the folder is copied home every 10 minutes. A run whose machine is unreachable for 10 minutes, lost or held is listed as stuck in the chat's runs list and its chat is told once; a run with no log output for 15 minutes is listed as quiet. orx never restarts a run. The user does, with "Restart on <machine>" or `orx queue restart`; an agent is refused.
 
 Files: `crates/runs/src/commands/durable.rs`, `crates/runs/src/env.rs`, `crates/compute/src/adapters/ssh.rs`, `ui/src/components/run/QueuedRuns.tsx`, `shipped-prompts/skills/orx-experiment-runs/references/resumable.md`, `e2e/tests/queue.spec.ts`.
+
+### Runs go to any machine with room and stop when hours end
+
+`orx exp run --any-machine` says the run needs nothing that only one machine has. When the machine it names is held, off, unreachable or full, orx starts it on another machine that fits: this computer or an ssh machine whose cores (and GPUs, if the run needs them) orx has read. A machine never used for a run is not a candidate. The run command's reply, or a `[QUEUE]` message for a run that waited, names the machine. Hold a machine in Settings, Compute to keep such runs off it.
+
+A machine with hours has a switch "Stop runs at the end", off by default. On, orx stops every run on that machine once its hours are over, after one more copy of a resumable run's checkpoints. The run shows with the stuck runs as stopped, its chat is told, and only the user restarts it; a restart on the same machine waits for its hours. Migration `9002` adds `machines.stop_at_end` and `run_queue.stopped_for`.
+
+Files: `crates/runs/src/commands/queue.rs` (`fits`, `placed_text`), `crates/runs/src/commands/durable.rs` (`stop_at_hours_end`), `crates/store/migrations/9002_fork_stop_at_end/`, `crates/compute/src/backend.rs`, `ui/src/components/machines/RunMachines.tsx`, `e2e/tests/queue.spec.ts`.
 
 ### Runs queue for cores and GPUs per machine
 

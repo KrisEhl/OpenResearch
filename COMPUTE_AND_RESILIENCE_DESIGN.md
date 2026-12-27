@@ -50,8 +50,8 @@ Where the build differs from the text below:
   limit.
 - Memory is not counted, and cores are bookkeeping: nothing stops a run from using more.
 - A machine's hours are in the home machine's time zone.
-- A run still going when its machine's hours end is not stopped or moved. That needs the
-  checkpoint work in Part 3.
+- A run still going when its machine's hours end goes on, unless the machine's "Stop runs at
+  the end" switch is on: then orx stops it, keeps its checkpoints, and the user restarts it.
 - There is no `purpose` field; the experiment's title is shown.
 - Waiting reasons are English only, like error text.
 - Not built: a command to remove the fork tables again.
@@ -100,9 +100,9 @@ Where this differs from the text below:
   new one. Runs on the old home's own computer block the hand-off.
 - A run the copy does not know is not adopted after a loss.
 - The target needs this fork's orx, installed with `node scripts/install-fork-remote.mjs`.
-- Not built, by decision: placement of a run on any machine with room (a run goes to the machine
-  its backend names, because machines differ in what is installed), and stopping runs when a
-  machine's hours end (it would lose work that only the user may restart).
+- Built on 2026-12-27 at the user's request: `--any-machine` places a run on another machine
+  with room (the agent opts in per run, because machines differ in what is installed), and a
+  machine can stop its runs when its hours end (per machine, off by default).
 - Not built: start fresh by rule (the server does not track how full a chat's context is) and the
   takeover test.
 
