@@ -102,6 +102,23 @@ impl Chats {
     }
 
     pub(crate) async fn start_fresh(self: &Arc<Self>, session_id: &str) -> Result<()> {
+        self.forget_agent_session(session_id, handoff::FRESH).await
+    }
+
+    pub async fn rehome(self: &Arc<Self>) -> Result<usize> {
+        let sessions: Vec<String> = ChatsDb(&Store::open()?)
+            .list_all_chat_sessions()?
+            .into_iter()
+            .filter(|session| session.native_session_id.is_some())
+            .map(|session| session.id)
+            .collect();
+        for id in &sessions {
+            self.forget_agent_session(id, handoff::MOVED).await?;
+        }
+        Ok(sessions.len())
+    }
+
+    async fn forget_agent_session(self: &Arc<Self>, session_id: &str, why: &str) -> Result<()> {
         let store = Store::open()?;
         let session = store
             .get_chat_session(session_id)?
@@ -124,7 +141,7 @@ impl Chats {
             "harness": session.harness,
             "name": name,
             "model": session.model,
-            handoff::FRESH: true,
+            why: true,
         }));
         let marker = StoredChatMessage {
             id: format!("msg_{}", uuid::Uuid::new_v4()),

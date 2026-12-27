@@ -3397,5 +3397,15 @@
   "standby_add_folder": "Thêm thư mục",
   "standby_remove": "Gỡ",
   "standby_remove_place": "Ngừng sao chép đến {place}",
-  "standby_none": "Chưa có bản dự phòng."
+  "standby_none": "Chưa có bản dự phòng.",
+  "home_replaced": "{machine} hiện là máy chủ nhà. Máy tính này không còn bắt đầu lượt chạy hay sao chép nữa.",
+  "home_claim": "Đặt máy tính này làm máy chủ nhà",
+  "home_claim_title": "Đặt lại máy tính này làm máy chủ nhà?",
+  "home_claim_body": "{machine} sẽ thôi làm máy chủ nhà ở lần kiểm tra kế tiếp. Chỉ dùng khi {machine} không còn được sử dụng, nếu không hai máy tính sẽ giữ hồ sơ khác nhau.",
+  "home_hand_off": "Chuyển giao",
+  "home_hand_off_to": "Chuyển máy chủ nhà sang {machine}",
+  "home_hand_off_title": "Chuyển giao sang {machine}?",
+  "home_hand_off_body": "orx tạo một bản sao cuối, sau đó {machine} trở thành máy chủ nhà và máy tính này ngừng bắt đầu lượt chạy. Các lượt chạy trên máy khác vẫn tiếp tục. Hãy đợi đến khi không tác nhân nào đang làm việc: lượt còn chạy ở đây sẽ bị cắt khỏi máy chủ nhà mới. Đăng nhập của tác nhân không được sao chép, nên hãy đăng nhập từng tác nhân trên {machine}.",
+  "home_handing_off": "Đang chuyển giao…",
+  "chat_moved_home": "Tiếp tục trên máy chủ nhà mới"
 }

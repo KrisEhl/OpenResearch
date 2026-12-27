@@ -394,7 +394,11 @@ export type HfTokenSource = "env" | "openresearchEnv" | "hfCache";
 
 export type HfValidationStatus = "missing" | "valid" | "invalid" | "unreachable";
 
-export type HomeView = "experiments" | "files" | "artifacts" | "terminal";
+export type HomeChange = { action: string; target?: string | null };
+
+export type HomeView = { counter: number; name: string; replacedBy?: string | null; replacedAt?: number | null; next?: string | null };
+
+export type HomeView2 = "experiments" | "files" | "artifacts" | "terminal";
 
 export type HostAdded = { host: string };
 
@@ -600,7 +604,7 @@ export type OverleafSynced = { ok: boolean; pulled: string[]; pushed: string[]; 
 
 export type OverleafToken = { hasToken: boolean };
 
-export type Pane = { view: HomeView; kind: "home" } | { experimentId: string; view: ExperimentView; runId?: string | null; kind: "experiment" } | { path: string; source?: FileSource | null; sessionId?: string | null; ref?: string | null; line?: number | null; branchLabel?: string | null; kind: "file" } | { experimentId: string; branch: string; view: FilesView; kind: "code" } | { sessionId: string; promptId: string; kind: "plan" } | { sessionId: string; spawnPartId: string; kind: "subagent" } | { sessionId?: string | null; kind: "side" };
+export type Pane = { view: HomeView2; kind: "home" } | { experimentId: string; view: ExperimentView; runId?: string | null; kind: "experiment" } | { path: string; source?: FileSource | null; sessionId?: string | null; ref?: string | null; line?: number | null; branchLabel?: string | null; kind: "file" } | { experimentId: string; branch: string; view: FilesView; kind: "code" } | { sessionId: string; promptId: string; kind: "plan" } | { sessionId: string; spawnPartId: string; kind: "subagent" } | { sessionId?: string | null; kind: "side" };
 
 export type PaperHits = { papers: FastPaperHit[] };
 
@@ -1857,6 +1861,18 @@ export interface Commands {
     params: null;
     input: null;
     output: HealthOutput;
+    error: ApiError;
+  };
+  "home.change": {
+    params: null;
+    input: HomeChange;
+    output: HomeView;
+    error: ApiError;
+  };
+  "home.get": {
+    params: null;
+    input: null;
+    output: HomeView;
     error: ApiError;
   };
   "instances.list": {
@@ -3139,6 +3155,8 @@ export const commands = {
   "harnesses.snapshot": { method: "GET", path: "/api/harnesses/{id}/snapshot" },
   "headless.stopIfIdle": { method: "POST", path: "/api/headless/stop-if-idle" },
   "health": { method: "GET", path: "/api/health" },
+  "home.change": { method: "POST", path: "/api/home" },
+  "home.get": { method: "GET", path: "/api/home" },
   "instances.list": { method: "GET", path: "/api/instances" },
   "latex.compile": { method: "POST", path: "/api/projects/{id}/file/latex" },
   "latex.engine": { method: "GET", path: "/api/latex/engine" },

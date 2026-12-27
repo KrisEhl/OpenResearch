@@ -9,6 +9,7 @@ pub mod exp;
 mod exp_estimate;
 pub mod feedback;
 mod file_serve;
+pub mod home;
 pub mod install_cli;
 pub mod install_skills;
 pub mod instance;

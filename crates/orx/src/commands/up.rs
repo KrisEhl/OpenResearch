@@ -606,6 +606,23 @@ pub async fn run(args: UpArgs) -> Result<()> {
     tokio::spawn(runs.clone().run_queue(queue_wiring.clone()));
     tokio::spawn(runs.clone().run_tending(queue_wiring));
     tokio::spawn(runs.clone().run_standby());
+    match runs.take_rehome() {
+        Ok(true) => {
+            let chat = state.chat.clone();
+            tokio::spawn(async move {
+                match chat.rehome().await {
+                    Ok(count) => eprintln!(
+                        "orx home: {count} chat(s) continue here from what is stored; their agents start new sessions"
+                    ),
+                    Err(error) => eprintln!(
+                        "orx home: could not reset the chats' agent sessions after the move: {error:#}"
+                    ),
+                }
+            });
+        }
+        Ok(false) => {}
+        Err(error) => eprintln!("orx home: could not read the home's state: {error:#}"),
+    }
     tokio::spawn(reclaim_orphaned_run_artifacts(
         state.lifecycle.leases.clone(),
         state.lifecycle.data_dir_move_in_progress.clone(),

@@ -106,6 +106,14 @@ function SwitchNotice({ part }: { part: ChatPart }) {
   const name = inputString(input, "name") ?? harness;
   const model = inputString(input, "model");
   const label = model && (modelName({ harness, profile: inputString(input, "profile"), model }) ?? modelLabel(model));
+  if (input.moved === true) {
+    return (
+      <div role="status" data-chat-moved className="flex items-center gap-2 py-2 text-sm text-subtext">
+        <ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" />
+        <span className="min-w-0 wrap-anywhere">{m.chat_moved_home()}</span>
+      </div>
+    );
+  }
   if (input.fresh === true) {
     return (
       <div role="status" data-chat-fresh className="flex items-center gap-2 py-2 text-sm text-subtext">

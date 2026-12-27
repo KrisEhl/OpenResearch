@@ -3397,5 +3397,15 @@
   "standby_add_folder": "Add folder",
   "standby_remove": "Remove",
   "standby_remove_place": "Stop copying to {place}",
-  "standby_none": "No standby yet."
+  "standby_none": "No standby yet.",
+  "home_replaced": "{machine} is the home now. This computer no longer starts runs or makes copies.",
+  "home_claim": "Make this computer the home",
+  "home_claim_title": "Make this computer the home again?",
+  "home_claim_body": "{machine} stops being the home the next time it checks in. Use this only when {machine} is no longer in use, or two computers will hold different records.",
+  "home_hand_off": "Hand off",
+  "home_hand_off_to": "Hand off the home to {machine}",
+  "home_hand_off_title": "Hand off to {machine}?",
+  "home_hand_off_body": "orx makes a last copy, then {machine} becomes the home and this computer stops starting runs. Runs on other machines keep going. Wait until no agent is working: a turn still running here is cut off from the new home. Agent sign-ins are not copied, so sign each agent in on {machine}.",
+  "home_handing_off": "Handing off…",
+  "chat_moved_home": "Continued on a new home"
 }

@@ -3397,5 +3397,15 @@
   "standby_add_folder": "Añadir carpeta",
   "standby_remove": "Quitar",
   "standby_remove_place": "Dejar de copiar a {place}",
-  "standby_none": "Aún no hay copia de reserva."
+  "standby_none": "Aún no hay copia de reserva.",
+  "home_replaced": "{machine} es ahora la sede. Este ordenador ya no inicia ejecuciones ni hace copias.",
+  "home_claim": "Hacer de este ordenador la sede",
+  "home_claim_title": "¿Volver a hacer de este ordenador la sede?",
+  "home_claim_body": "{machine} deja de ser la sede en su próxima comprobación. Úsalo solo si {machine} ya no está en uso, o dos ordenadores tendrán registros distintos.",
+  "home_hand_off": "Traspasar",
+  "home_hand_off_to": "Traspasar la sede a {machine}",
+  "home_hand_off_title": "¿Traspasar a {machine}?",
+  "home_hand_off_body": "orx hace una última copia, luego {machine} pasa a ser la sede y este ordenador deja de iniciar ejecuciones. Las ejecuciones en otras máquinas siguen. Espera a que ningún agente esté trabajando: un turno en curso aquí queda fuera de la nueva sede. Los inicios de sesión de los agentes no se copian, así que inicia sesión con cada agente en {machine}.",
+  "home_handing_off": "Traspasando…",
+  "chat_moved_home": "Continúa en una nueva sede"
 }

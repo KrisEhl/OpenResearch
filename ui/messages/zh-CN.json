@@ -3397,5 +3397,15 @@
   "standby_add_folder": "添加文件夹",
   "standby_remove": "移除",
   "standby_remove_place": "停止复制到 {place}",
-  "standby_none": "尚无备用副本。"
+  "standby_none": "尚无备用副本。",
+  "home_replaced": "{machine} 现在是主机。这台电脑不再启动运行，也不再复制。",
+  "home_claim": "将这台电脑设为主机",
+  "home_claim_title": "将这台电脑重新设为主机？",
+  "home_claim_body": "{machine} 会在下次检查时不再是主机。仅在 {machine} 不再使用时才这样做，否则两台电脑会有不同的记录。",
+  "home_hand_off": "移交",
+  "home_hand_off_to": "将主机移交给 {machine}",
+  "home_hand_off_title": "移交给 {machine}？",
+  "home_hand_off_body": "orx 会做最后一次复制，然后 {machine} 成为主机，这台电脑不再启动运行。其他机器上的运行会继续。请等到没有代理在工作：仍在这里进行的轮次不会进入新主机。代理登录信息不会被复制，请在 {machine} 上登录每个代理。",
+  "home_handing_off": "正在移交…",
+  "chat_moved_home": "在新主机上继续"
 }

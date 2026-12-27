@@ -2209,6 +2209,12 @@ export function createApi(
   const changeMachine = (body: Commands["machines.change"]["input"]) =>
     call("machines.change", null, body);
 
+  const getHome = (signal?: AbortSignal) =>
+    call("home.get", null, null, signal);
+
+  const changeHome = (body: Commands["home.change"]["input"]) =>
+    call("home.change", null, body);
+
   const getStandbys = (signal?: AbortSignal) =>
     call("standbys.get", null, null, signal);
 
@@ -2508,6 +2514,8 @@ export function createApi(
     getQueue,
     changeQueue,
     changeMachine,
+    getHome,
+    changeHome,
     getStandbys,
     changeStandbys,
   };

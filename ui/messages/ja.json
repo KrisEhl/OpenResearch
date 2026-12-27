@@ -3397,5 +3397,15 @@
   "standby_add_folder": "フォルダーを追加",
   "standby_remove": "削除",
   "standby_remove_place": "{place} へのコピーを停止",
-  "standby_none": "スタンバイはまだありません。"
+  "standby_none": "スタンバイはまだありません。",
+  "home_replaced": "現在のホームは {machine} です。このコンピューターは実行の開始もコピーも行いません。",
+  "home_claim": "このコンピューターをホームにする",
+  "home_claim_title": "このコンピューターを再びホームにしますか?",
+  "home_claim_body": "{machine} は次の確認時にホームではなくなります。{machine} をもう使っていない場合にのみ使用してください。そうでないと 2 台のコンピューターが異なる記録を持ちます。",
+  "home_hand_off": "引き継ぐ",
+  "home_hand_off_to": "ホームを {machine} に引き継ぐ",
+  "home_hand_off_title": "{machine} に引き継ぎますか?",
+  "home_hand_off_body": "orx が最後のコピーを作成し、その後 {machine} がホームになり、このコンピューターは実行を開始しなくなります。ほかのマシンの実行は続きます。エージェントが作業していない状態まで待ってください。ここで実行中のターンは新しいホームに引き継がれません。エージェントのサインインはコピーされないため、{machine} で各エージェントにサインインしてください。",
+  "home_handing_off": "引き継ぎ中…",
+  "chat_moved_home": "新しいホームで続行"
 }

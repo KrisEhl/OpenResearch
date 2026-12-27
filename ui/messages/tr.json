@@ -3397,5 +3397,15 @@
   "standby_add_folder": "Klasör ekle",
   "standby_remove": "Kaldır",
   "standby_remove_place": "{place} konumuna kopyalamayı durdur",
-  "standby_none": "Henüz yedek yok."
+  "standby_none": "Henüz yedek yok.",
+  "home_replaced": "Artık ana makine {machine}. Bu bilgisayar artık çalıştırma başlatmıyor ve kopya almıyor.",
+  "home_claim": "Bu bilgisayarı ana makine yap",
+  "home_claim_title": "Bu bilgisayar yeniden ana makine olsun mu?",
+  "home_claim_body": "{machine} bir sonraki denetiminde ana makine olmayı bırakır. Bunu yalnızca {machine} artık kullanılmıyorsa kullanın, yoksa iki bilgisayarda farklı kayıtlar olur.",
+  "home_hand_off": "Devret",
+  "home_hand_off_to": "Ana makineyi {machine} üzerine devret",
+  "home_hand_off_title": "{machine} üzerine devredilsin mi?",
+  "home_hand_off_body": "orx son bir kopya alır, ardından {machine} ana makine olur ve bu bilgisayar çalıştırma başlatmayı bırakır. Diğer makinelerdeki çalıştırmalar sürer. Hiçbir ajan çalışmayana kadar bekleyin: burada süren bir tur yeni ana makineye ulaşmaz. Ajan oturumları kopyalanmaz, bu yüzden her ajan için {machine} üzerinde oturum açın.",
+  "home_handing_off": "Devrediliyor…",
+  "chat_moved_home": "Yeni ana makinede sürüyor"
 }

@@ -179,7 +179,11 @@ impl Runs {
         Ok(quiet)
     }
 
-    async fn exec(self: &Arc<Self>, alias: &str, command: String) -> Result<Option<String>> {
+    pub(crate) async fn exec(
+        self: &Arc<Self>,
+        alias: &str,
+        command: String,
+    ) -> Result<Option<String>> {
         let host = LiveHost::Alias {
             alias: alias.to_string(),
             slurm: false,
@@ -374,6 +378,9 @@ impl Runs {
     }
 
     pub async fn restart(self: &Arc<Self>, id: i64, machine: Option<String>) -> Result<()> {
+        if let Some(by) = self.replaced()? {
+            bail!("{}", super::home::replaced_text(&by));
+        }
         let (entry, run) = {
             let store = self.store();
             let db = RunsDb(&store);
@@ -486,6 +493,9 @@ impl Runs {
             for (chat, entry, text) in told {
                 let wiring = wiring.clone();
                 tokio::spawn(async move { (wiring.queue.tell)(chat, entry, text).await });
+            }
+            if let Err(error) = self.home_markers().await {
+                eprintln!("orx home: could not check the machines' home markers: {error:#}");
             }
             if let Err(error) = self.copy_all().await {
                 eprintln!("orx queue: could not copy checkpoints home: {error:#}");

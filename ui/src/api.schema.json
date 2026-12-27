@@ -2312,6 +2312,48 @@
       }
     },
     {
+      "name": "home.change",
+      "method": "POST",
+      "path": "/api/home",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "$ref": "#/$defs/HomeChange"
+      },
+      "output": {
+        "$ref": "#/$defs/HomeView"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
+      "name": "home.get",
+      "method": "GET",
+      "path": "/api/home",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "type": "null"
+      },
+      "output": {
+        "$ref": "#/$defs/HomeView"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
       "name": "instances.list",
       "method": "GET",
       "path": "/api/instances",
@@ -12031,7 +12073,59 @@
         "unreachable"
       ]
     },
+    "HomeChange": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
     "HomeView": {
+      "type": "object",
+      "properties": {
+        "counter": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        },
+        "replacedBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "replacedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "counter",
+        "name"
+      ]
+    },
+    "HomeView2": {
       "type": "string",
       "enum": [
         "experiments",
@@ -14756,7 +14850,7 @@
           "additionalProperties": false,
           "properties": {
             "view": {
-              "$ref": "#/$defs/HomeView"
+              "$ref": "#/$defs/HomeView2"
             },
             "kind": {
               "type": "string",

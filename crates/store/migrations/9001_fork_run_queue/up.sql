@@ -61,3 +61,13 @@ CREATE TABLE standbys (
     copy_error TEXT,
     copy_ms    BIGINT
 );
+
+CREATE TABLE home_state (
+    id               INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    counter          BIGINT NOT NULL,
+    name             TEXT NOT NULL,
+    replaced_by      TEXT,
+    replaced_counter BIGINT,
+    replaced_at      BIGINT,
+    rehome           BOOLEAN NOT NULL DEFAULT 0
+);

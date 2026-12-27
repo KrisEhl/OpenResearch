@@ -3397,5 +3397,15 @@
   "standby_add_folder": "폴더 추가",
   "standby_remove": "제거",
   "standby_remove_place": "{place}에 복사 중지",
-  "standby_none": "아직 대기 복사본이 없습니다."
+  "standby_none": "아직 대기 복사본이 없습니다.",
+  "home_replaced": "이제 {machine}이(가) 홈입니다. 이 컴퓨터는 더 이상 실행을 시작하거나 복사하지 않습니다.",
+  "home_claim": "이 컴퓨터를 홈으로 지정",
+  "home_claim_title": "이 컴퓨터를 다시 홈으로 지정할까요?",
+  "home_claim_body": "{machine}은(는) 다음 확인 때 홈에서 물러납니다. {machine}을(를) 더 이상 쓰지 않을 때만 사용하세요. 그렇지 않으면 두 컴퓨터의 기록이 달라집니다.",
+  "home_hand_off": "넘기기",
+  "home_hand_off_to": "홈을 {machine}에 넘기기",
+  "home_hand_off_title": "{machine}에 넘길까요?",
+  "home_hand_off_body": "orx가 마지막 복사본을 만든 뒤 {machine}이(가) 홈이 되고 이 컴퓨터는 실행을 시작하지 않습니다. 다른 머신의 실행은 계속됩니다. 작업 중인 에이전트가 없을 때까지 기다리세요. 여기서 진행 중인 턴은 새 홈에 이어지지 않습니다. 에이전트 로그인은 복사되지 않으므로 {machine}에서 각 에이전트에 로그인하세요.",
+  "home_handing_off": "넘기는 중…",
+  "chat_moved_home": "새 홈에서 계속"
 }

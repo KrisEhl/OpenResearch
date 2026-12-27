@@ -338,7 +338,12 @@ impl Runs {
             told: Vec::new(),
         };
         let waiting = db.queue_in(&[WAITING])?;
-        if waiting.is_empty() {
+        if waiting.is_empty()
+            || db
+                .home(&super::standby::this_computer())?
+                .replaced_by
+                .is_some()
+        {
             return Ok(pass);
         }
         let mut used = self.occupancy(db)?;
@@ -613,6 +618,9 @@ impl Runs {
         experiment: &LocalExperiment,
         args: ExpRunArgs,
     ) -> Result<Asked> {
+        if let Some(by) = self.replaced()? {
+            bail!("{}", super::home::replaced_text(&by));
+        }
         let machine = (wiring.queue.machine)(&experiment.project_id, &args)?;
         let priority = priority_of(args.priority.as_deref())?;
         let after: Vec<After> = args

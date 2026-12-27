@@ -288,6 +288,7 @@ export function createInvalidation(client: WorkspaceClient) {
     "queue.change": none,
     "machines.change": none,
     "standbys.change": none,
+    "home.change": none,
     "runs.flag": runs,
     "runs.look": runs,
     "runs.readLog": runs,

@@ -17,7 +17,7 @@ const TICK: Duration = Duration::from_secs(60);
 const COPY_EVERY: Duration = Duration::from_secs(10 * 60);
 const OLD_AFTER_MS: i64 = 30 * 60 * 1000;
 const STAGE: &str = "standby-stage";
-const NOT_COPIED: [&str; 7] = [
+pub const NOT_COPIED: [&str; 7] = [
     "/store.db*",
     "/orx.db*",
     "/standby-stage/",
@@ -63,7 +63,7 @@ pub struct StandbyChange {
     pub id: Option<i64>,
 }
 
-fn this_computer() -> String {
+pub fn this_computer() -> String {
     let name = system::process::command("hostname")
         .output()
         .ok()
@@ -81,7 +81,7 @@ fn this_computer() -> String {
     }
 }
 
-fn place(target: &str) -> (Option<SshTarget>, String) {
+pub(crate) fn place(target: &str) -> (Option<SshTarget>, String) {
     match target.strip_prefix("ssh:") {
         Some(alias) => (
             Some(SshTarget::alias(alias)),
@@ -124,7 +124,7 @@ impl Runs {
         })
     }
 
-    fn standby_add(&self, target: &str) -> Result<(), ApiError> {
+    pub(crate) fn standby_add(&self, target: &str) -> Result<(), ApiError> {
         let target = target.trim();
         match target.strip_prefix("ssh:") {
             Some(alias) => {
@@ -171,7 +171,7 @@ impl Runs {
             .collect())
     }
 
-    async fn standby_copy(self: &Arc<Self>, standby: &Standby) -> Result<()> {
+    pub(crate) async fn standby_copy(self: &Arc<Self>, standby: &Standby) -> Result<()> {
         let (target, dest) = place(&standby.target);
         if target.is_none() && !Path::new(&standby.target).is_dir() {
             bail!(
@@ -244,6 +244,14 @@ impl Runs {
                 Ok(rows) => rows,
                 Err(error) => {
                     eprintln!("orx standby: could not read the standbys: {error:#}");
+                    Vec::new()
+                }
+            };
+            let rows = match self.replaced() {
+                Ok(None) => rows,
+                Ok(Some(_)) => Vec::new(),
+                Err(error) => {
+                    eprintln!("orx standby: could not read the home's state: {error:#}");
                     Vec::new()
                 }
             };

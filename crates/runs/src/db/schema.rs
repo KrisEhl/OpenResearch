@@ -166,6 +166,18 @@ diesel::table! {
 }
 
 diesel::table! {
+    home_state (id) {
+        id -> BigInt,
+        counter -> BigInt,
+        name -> Text,
+        replaced_by -> Nullable<Text>,
+        replaced_counter -> Nullable<BigInt>,
+        replaced_at -> Nullable<BigInt>,
+        rehome -> Bool,
+    }
+}
+
+diesel::table! {
     standbys (id) {
         id -> BigInt,
         target -> Text,

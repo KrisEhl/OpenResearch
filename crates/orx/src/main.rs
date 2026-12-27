@@ -150,6 +150,8 @@ enum Command {
     Queue(QueueArgs),
     /// Keep a copy of the store and the data folder on another machine or disk, so the home can be rebuilt there.
     Standby(StandbyArgs),
+    /// Show which computer is the home, hand it off to another machine, or take over from a standby copy.
+    Home(HomeArgs),
 
     /// Internal: the Claude plan-mode `PreToolUse` hook body. Reads the hook
     /// payload on stdin and prints an allow decision for read-only `orx`
@@ -1004,6 +1006,34 @@ pub struct FeedbackArgs {
 }
 
 #[derive(Args, Debug)]
+pub struct HomeArgs {
+    #[command(subcommand)]
+    pub command: Option<HomeCommand>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum HomeCommand {
+    /// Show which computer is the home.
+    Status,
+    /// Move the home to an ssh machine: last copy, then that machine takes over. Runs on other machines keep going.
+    HandOff {
+        /// The machine, as `ssh:<name>`. It needs this build of orx.
+        target: String,
+    },
+    /// Make this computer the home again after another one took over.
+    Claim,
+    /// Become the home from a standby copy. Run it on the machine that holds the copy, with orx stopped.
+    TakeOver {
+        /// The copy's folder. Left out, the only copy under ~/.orx/standby is used.
+        #[arg(long)]
+        from: Option<std::path::PathBuf>,
+        /// Take over even though this computer already has a store. The old store is kept beside the new one.
+        #[arg(long)]
+        replace: bool,
+    },
+}
+
+#[derive(Args, Debug)]
 pub struct StandbyArgs {
     #[command(subcommand)]
     pub command: Option<StandbyCommand>,
@@ -1730,6 +1760,7 @@ fn command_name(command: &Command) -> &'static str {
         Command::Research(_) => "research",
         Command::Queue(_) => "queue",
         Command::Standby(_) => "standby",
+        Command::Home(_) => "home",
         Command::PlanGate => "plan-gate",
         Command::InvocationGate => "invocation-gate",
         Command::Mcp => "mcp",
@@ -1815,6 +1846,7 @@ async fn dispatch(command: Command) -> system::error::Result<()> {
         Command::Research(args) => commands::research::run(args).await,
         Command::Queue(args) => commands::queue::run(args).await,
         Command::Standby(args) => commands::standby::run(args).await,
+        Command::Home(args) => commands::home::run(args).await,
         Command::PlanGate => commands::plan_gate::run().await,
         Command::InvocationGate => unreachable!("handled before dispatch"),
         Command::Mcp => commands::mcp::run().await,

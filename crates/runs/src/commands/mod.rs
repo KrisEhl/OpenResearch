@@ -1,5 +1,6 @@
 mod durable;
 pub mod engine;
+pub mod home;
 pub mod queue;
 pub mod record;
 pub mod standby;

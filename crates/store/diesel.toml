@@ -20,7 +20,7 @@ filter = { only_tables = ["^local_projects$", "^project_env_vars$", "^env_var_de
 file = "../runs/src/db/schema.rs"
 sqlite_integer_primary_key_is_bigint = true
 patch_file = "../runs/src/db/schema.patch"
-filter = { only_tables = ["^runs$", "^local_experiments$", "^chat_runs$", "^run_notices$", "^run_monitor_events$", "^run_collections$", "^remote_cleanups$", "^watch_auth_refusals$", "^watch_counts$", "^watch_look_runs$", "^watch_looks$", "^run_queue$", "^machines$", "^scheduler_events$", "^standbys$"] }
+filter = { only_tables = ["^runs$", "^local_experiments$", "^chat_runs$", "^run_notices$", "^run_monitor_events$", "^run_collections$", "^remote_cleanups$", "^watch_auth_refusals$", "^watch_counts$", "^watch_look_runs$", "^watch_looks$", "^run_queue$", "^machines$", "^scheduler_events$", "^standbys$", "^home_state$"] }
 
 [print_schema.turns]
 file = "../turns/src/db/schema.rs"

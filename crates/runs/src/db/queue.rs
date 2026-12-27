@@ -1,4 +1,4 @@
-use super::schema::{machines, run_queue, runs, scheduler_events, standbys};
+use super::schema::{home_state, machines, run_queue, runs, scheduler_events, standbys};
 use super::RunsDb;
 use diesel::prelude::*;
 use diesel::OptionalExtension;
@@ -126,6 +126,17 @@ pub struct NewEntry<'a> {
     pub priority: i64,
     pub after: &'a [After],
     pub resumable: bool,
+}
+
+#[derive(Debug, Clone, Queryable, Selectable)]
+#[diesel(table_name = home_state)]
+pub struct HomeState {
+    pub counter: i64,
+    pub name: String,
+    pub replaced_by: Option<String>,
+    pub replaced_counter: Option<i64>,
+    pub replaced_at: Option<i64>,
+    pub rehome: bool,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable)]
@@ -470,6 +481,53 @@ impl RunsDb<'_> {
                 run_queue::copy_done.eq(done),
                 run_queue::updated_at.eq(now_ms()),
             ))
+            .execute(&mut *self.conn())?;
+        Ok(())
+    }
+
+    pub fn home(self, name: &str) -> Result<HomeState> {
+        diesel::insert_or_ignore_into(home_state::table)
+            .values((
+                home_state::id.eq(1),
+                home_state::counter.eq(1),
+                home_state::name.eq(name),
+            ))
+            .execute(&mut *self.conn())?;
+        Ok(home_state::table
+            .find(1)
+            .select(HomeState::as_select())
+            .first(&mut *self.conn())?)
+    }
+
+    pub fn home_claim(self, counter: i64, name: &str, rehome: bool) -> Result<()> {
+        self.home(name)?;
+        diesel::update(home_state::table.find(1))
+            .set((
+                home_state::counter.eq(counter),
+                home_state::name.eq(name),
+                home_state::replaced_by.eq(None::<String>),
+                home_state::replaced_counter.eq(None::<i64>),
+                home_state::replaced_at.eq(None::<i64>),
+                home_state::rehome.eq(rehome),
+            ))
+            .execute(&mut *self.conn())?;
+        Ok(())
+    }
+
+    pub fn home_replaced(self, by: Option<(&str, i64)>) -> Result<()> {
+        diesel::update(home_state::table.find(1))
+            .set((
+                home_state::replaced_by.eq(by.map(|(name, _)| name)),
+                home_state::replaced_counter.eq(by.map(|(_, counter)| counter)),
+                home_state::replaced_at.eq(by.map(|_| now_ms())),
+            ))
+            .execute(&mut *self.conn())?;
+        Ok(())
+    }
+
+    pub fn home_rehomed(self) -> Result<()> {
+        diesel::update(home_state::table.find(1))
+            .set(home_state::rehome.eq(false))
             .execute(&mut *self.conn())?;
         Ok(())
     }

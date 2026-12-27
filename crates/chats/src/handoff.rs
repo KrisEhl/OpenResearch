@@ -15,6 +15,7 @@ use turns::transcript::stored_to_wire;
 
 pub const SWITCH_TOOL: &str = "provider_switch";
 pub const FRESH: &str = "fresh";
+pub const MOVED: &str = "moved";
 const MAX_TOKENS: usize = 24_000;
 
 pub fn budget(context_window: Option<u64>) -> usize {

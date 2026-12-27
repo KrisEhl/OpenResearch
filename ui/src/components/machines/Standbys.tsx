@@ -21,6 +21,14 @@ export function StandbysSection() {
     queryFn: ({ signal }) => workspace.api.getStandbys(signal),
     refetchInterval: (query) => (query.state.data?.standbys.some((standby) => standby.copying || standby.copiedAt == null) ? 2_000 : 30_000),
   });
+  const homeKey = [...workspace.workspaceScope(), "home"];
+  const home = useQuery({
+    queryKey: homeKey,
+    queryFn: ({ signal }) => workspace.api.getHome(signal),
+    refetchInterval: 30_000,
+  });
+  const [moving, setMoving] = useState(false);
+  const [moved, setMoved] = useState<string | null>(null);
   const [folder, setFolder] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -35,6 +43,49 @@ export function StandbysSection() {
     }
   }
 
+  function handOff(target: string, machine: string) {
+    workspace.dialogs.showConfirmDialog({
+      title: m.home_hand_off_title({ machine }),
+      description: m.home_hand_off_body({ machine }),
+      confirmLabel: m.home_hand_off(),
+      destructive: true,
+      onCancel: "close",
+      onConfirm: async () => {
+        setFailure(null);
+        setMoving(true);
+        try {
+          const view = await workspace.api.changeHome({ action: "handOff", target });
+          queryClient.setQueryData(homeKey, view);
+          setMoved(view.next ?? null);
+        } catch (error) {
+          setFailure(error instanceof Error ? error.message : String(error));
+        } finally {
+          setMoving(false);
+        }
+      },
+    });
+  }
+
+  function claim(machine: string) {
+    workspace.dialogs.showConfirmDialog({
+      title: m.home_claim_title(),
+      description: m.home_claim_body({ machine }),
+      confirmLabel: m.home_claim(),
+      destructive: true,
+      onCancel: "close",
+      onConfirm: async () => {
+        setFailure(null);
+        try {
+          queryClient.setQueryData(homeKey, await workspace.api.changeHome({ action: "claim" }));
+          setMoved(null);
+        } catch (error) {
+          setFailure(error instanceof Error ? error.message : String(error));
+        }
+      },
+    });
+  }
+
+  const replacedBy = home.data?.replacedBy ?? null;
   const rows = standbys.data?.standbys ?? [];
   const taken = new Set(rows.map((standby) => standby.target));
   const machines = (queue.data?.machines ?? []).filter((machine) => machine.id.startsWith("ssh:") && !taken.has(machine.id));
@@ -60,6 +111,19 @@ export function StandbysSection() {
       ),
     },
     {
+      id: "handOff",
+      label: m.home_hand_off(),
+      cell: (standby) => {
+        if (!standby.target.startsWith("ssh:")) return null;
+        const machine = autoDir(standby.target.slice(4));
+        return (
+          <Button size="small" disabled={moving || replacedBy !== null} aria-label={m.home_hand_off_to({ machine })} onClick={() => handOff(standby.target, machine)}>
+            {moving ? m.home_handing_off() : m.home_hand_off()}
+          </Button>
+        );
+      },
+    },
+    {
       id: "remove",
       label: m.standby_remove(),
       cell: (standby) => (
@@ -74,6 +138,13 @@ export function StandbysSection() {
     <section className="mb-8" data-standbys="">
       <h2 className="m-0 mb-1 text-lg">{m.standby_title()}</h2>
       <p className="m-0 mb-3 text-sm text-subtext">{m.standby_hint()}</p>
+      {replacedBy !== null && (
+        <div role="status" data-home-replaced="" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+          <span className="text-text">{m.home_replaced({ machine: autoDir(replacedBy) })}</span>
+          <Button size="small" onClick={() => claim(autoDir(replacedBy))}>{m.home_claim()}</Button>
+        </div>
+      )}
+      {moved && <p role="status" className="m-0 mb-3 text-sm text-text">{ltr(moved)}</p>}
       {standbys.isError ? (
         <p role="alert" className="m-0 text-sm text-accent-red">{standbys.error.message}</p>
       ) : rows.length > 0 ? (

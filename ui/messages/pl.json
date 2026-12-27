@@ -3397,5 +3397,15 @@
   "standby_add_folder": "Dodaj folder",
   "standby_remove": "Usuń",
   "standby_remove_place": "Przestań kopiować do {place}",
-  "standby_none": "Nie ma jeszcze kopii zapasowej."
+  "standby_none": "Nie ma jeszcze kopii zapasowej.",
+  "home_replaced": "Teraz {machine} jest domem. Ten komputer nie uruchamia już przebiegów ani nie robi kopii.",
+  "home_claim": "Ustaw ten komputer jako dom",
+  "home_claim_title": "Ustawić ten komputer ponownie jako dom?",
+  "home_claim_body": "{machine} przestanie być domem przy następnym sprawdzeniu. Użyj tego tylko wtedy, gdy {machine} nie jest już używany, inaczej dwa komputery będą miały różne zapisy.",
+  "home_hand_off": "Przekaż",
+  "home_hand_off_to": "Przekaż dom na {machine}",
+  "home_hand_off_title": "Przekazać na {machine}?",
+  "home_hand_off_body": "orx robi ostatnią kopię, potem {machine} staje się domem, a ten komputer przestaje uruchamiać przebiegi. Przebiegi na innych maszynach trwają dalej. Poczekaj, aż żaden agent nie będzie pracował: tura trwająca tutaj zostanie odcięta od nowego domu. Logowania agentów nie są kopiowane, więc zaloguj każdego agenta na {machine}.",
+  "home_handing_off": "Przekazywanie…",
+  "chat_moved_home": "Kontynuacja na nowym domu"
 }

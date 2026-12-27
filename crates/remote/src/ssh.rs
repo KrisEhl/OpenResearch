@@ -666,6 +666,26 @@ pub async fn preflight(target: &SshTarget) -> SshPreflight {
     }
 }
 
+pub async fn run_direct(target: &SshTarget, remote_cmd: &str) -> Result<String> {
+    let output = system::process::tokio_command("ssh")
+        .args(ssh_opts(target, true))
+        .args(["--", &target.dest, remote_cmd])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .await
+        .map_err(|error| system::error::anyhow!("could not run ssh: {error}"))?;
+    if output.status.success() {
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
+    let said = String::from_utf8_lossy(&output.stderr);
+    let said = said
+        .lines()
+        .map(str::trim)
+        .rfind(|line| !line.is_empty())
+        .unwrap_or("ssh failed without a message");
+    system::error::bail!("{said}")
+}
+
 pub enum Copy<'a> {
     Home {
         remote: &'a str,
@@ -699,7 +719,7 @@ pub async fn copy_dir(target: &SshTarget, copy: Copy<'_>) -> Result<()> {
             (far(remote), near(local))
         }
         Copy::Away { local, remote } => {
-            ssh_run(target, &format!("mkdir -p {}", remote_path(remote)), None).await?;
+            run_direct(target, &format!("mkdir -p {}", remote_path(remote))).await?;
             (near(local), far(remote))
         }
     };
@@ -744,7 +764,7 @@ pub async fn push_dir(
     let mut args: Vec<String> = rules.to_vec();
     match target {
         Some(target) => {
-            ssh_run(target, &format!("mkdir -p {}", remote_path(to)), None).await?;
+            run_direct(target, &format!("mkdir -p {}", remote_path(to))).await?;
             let shell = std::iter::once("ssh".to_string())
                 .chain(ssh_opts(target, true))
                 .map(|part| system::process::sh_quote(&part))

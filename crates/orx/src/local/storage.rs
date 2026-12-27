@@ -72,7 +72,13 @@ fn mapped(path: &Path, mappings: &[(PathBuf, PathBuf)]) -> PathBuf {
             path.strip_prefix(from)
                 .or_else(|_| normalized.strip_prefix(&from_normalized))
                 .ok()
-                .map(|suffix| to.join(suffix))
+                .map(|suffix| {
+                    if suffix.as_os_str().is_empty() {
+                        to.clone()
+                    } else {
+                        to.join(suffix)
+                    }
+                })
         })
         .filter(|target| target.exists())
         .unwrap_or_else(|| path.to_path_buf())
