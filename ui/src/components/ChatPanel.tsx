@@ -98,6 +98,7 @@ import {
   Paperclip,
   Pencil,
   Play,
+  RotateCcw,
   Search,
   Square,
   SquareTerminal,
@@ -2837,6 +2838,11 @@ export function ChatPanel({
                 <span>{m.swarm_stop()}</span>
               </Button>
             </Tooltip>
+          )}
+          {embedded && activeSession && (
+            <IconButton aria-label={m.chat_fresh_confirm()} data-tip={m.chat_fresh_confirm()} data-chat-fresh-action="" onClick={() => void runComposerCommand("fresh")}>
+              <RotateCcw size={16} />
+            </IconButton>
           )}
           {embedded && <IconButton aria-label={m.chat_search_title()} data-tip={findRequest === null ? m.chat_search_title() : undefined} aria-expanded={findRequest !== null} aria-keyshortcuts="Control+f Meta+f" onClick={openFind}><Search size={16} /></IconButton>}
           </div>
