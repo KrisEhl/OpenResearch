@@ -88,15 +88,23 @@ Where this differs from the text below:
 - Copies need `rsync` on both sides.
 - Only the checkpoint folder is copied home, not a run's whole output directory.
 - A run in a container does not get the checkpoint folder on ssh machines.
-- Start fresh is not offered from the swarm view; `/fresh` in the member's chat does it.
 - Project folders outside the data folder are copied without what their `.gitignore` leaves out.
-- A standby copy is not restored by a command yet. By hand it works on a machine with the same
-  folder paths: stop orx, put `home/store.db` and `data/` back.
-- Not built: Stage 9's placement by the dispatcher (a run goes to the machine its backend names),
-  Stages 11 and 12 (moving the home, the home counter, recovery with adoption) and Stage 13
-  (takeover test, start fresh by rule). Moving the home needs a Linux build of this fork on the
-  target, since the store has fork tables an upstream build refuses, and a second machine to test
-  on.
+- **Stages 11 and 12, moving the home.** `orx home hand-off ssh:<machine>` or "Hand off" in
+  Settings: last copy, the machine takes over, this computer stops starting runs. `orx home
+  take-over` rebuilds a home from a standby copy after a loss. Tested by handing a test home from
+  the Mac to a Linux machine.
+- The home counter is kept by the homes, in the store and in `~/.orx/home.json` on each machine. The
+  host program is unchanged, so a worker does not refuse an old home by itself: an old home running
+  this build stops when it sees the higher counter, within a minute of reaching the machine.
+- A hand-off does not wait for agent turns. A turn still running on the old home is cut off from the
+  new one. Runs on the old home's own computer block the hand-off.
+- A run the copy does not know is not adopted after a loss.
+- The target needs this fork's orx, installed with `node scripts/install-fork-remote.mjs`.
+- Not built, by decision: placement of a run on any machine with room (a run goes to the machine
+  its backend names, because machines differ in what is installed), and stopping runs when a
+  machine's hours end (it would lose work that only the user may restart).
+- Not built: start fresh by rule (the server does not track how full a chat's context is) and the
+  takeover test.
 
 ## Goals
 

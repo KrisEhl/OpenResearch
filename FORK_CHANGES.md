@@ -22,18 +22,25 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 - **Take upstream by merging, not rebasing,** so the commit links in this file stay valid. After a merge, update the "Base" line above.
 - **Every fork change gets a row and a section below,** in a `chore:` commit after the change's own commit, which it links.
 - **Never use "Update now" in Settings and never turn auto-update back on.** Either installs an upstream build over the fork.
-- **A fork store migration takes a number far above upstream's** (101 and up) and only creates its own tables. Diesel applies every migration the file lacks, whatever was applied before, so upstream's next ones still run. Once a fork migration has run, a build without it refuses to open the store, so the official app can no longer use this database.
+- **A fork store migration takes a number far above upstream's** (9001 and up) and only creates its own tables. Diesel applies every migration the file lacks, whatever was applied before, so upstream's next ones still run. Once a fork migration has run, a build without it refuses to open the store, so the official app can no longer use this database. The first start with a fork migration keeps the store as it was in `store.db.before-fork`.
 - **A change in what agents see or are refused goes behind a setting that is off by default.** The e2e suite and upstream's behaviour stay as they are, and the setting is the off switch.
 - **Every table in a tab is built on the shared table,** `ui/src/components/ui/DataTable.tsx`. `DataTable` takes a `name`, the columns and the rows, and gives click-to-sort headers and resizable columns, both remembered per `name`. A column sorts when it has a `sort` function returning the value to order by. A table that needs its own body (virtual rows, live rows) calls `useDataTable` for the header, the sorted rows and the column widths and renders its rows itself, as `run/blocks/Table.tsx` does. Never write a `<table>` with its own header, sort or resize handle; a table too small to need them (two-row strips) says so in its change.
 - **Before swapping a new build in,** move the installed app to a backup folder outside the repo, so the previous build can be put back.
 - **To try a command as an agent would without the app:** `node dev.ts`, then run `target/debug/orx` with `ORX_DATA_DIR`, `XDG_CONFIG_HOME` and `ORX_CACHE_DIR` pointing into `.dev/` as `dev.ts` sets them, and `ORX_CHAT_SESSION_ID` set to a chat created through `POST /api/chat/sessions`.
 - **The e2e suite needs Playwright's browser once:** `pnpm --dir e2e exec playwright install chromium-headless-shell`.
+- **The design for scheduling, machine loss, agent context and moving the home** is in [COMPUTE_AND_RESILIENCE_DESIGN.md](COMPUTE_AND_RESILIENCE_DESIGN.md), with what is built so far at its top.
 - **Design notes for the research view** are in [RESEARCH_VIEW_REQUIREMENTS.md](RESEARCH_VIEW_REQUIREMENTS.md): what orx stores today, what the view needs, and what was decided.
 
 ## Changes
 
 | Date | Change | Commit |
 | --- | --- | --- |
+| 2026-12-27 | The home moves to another machine | [`ac50c08f`](https://github.com/KrisEhl/OpenResearch/commit/ac50c08f) |
+| 2026-12-27 | Standby copies of the store and data folder | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
+| 2026-12-27 | A chat starts fresh from the research record | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
+| 2026-12-27 | The record holds duties and decisions and is checked against runs | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
+| 2026-12-27 | Checkpoints, stuck runs and restart by the user only | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
+| 2026-12-27 | Runs queue for cores and GPUs per machine | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
 | 2026-12-24 | Merged upstream v0.3.0 | [`46cf9b45`](https://github.com/KrisEhl/OpenResearch/commit/46cf9b45) |
 | 2026-12-22 | Every table in a tab sorts and resizes | [`56015a23`](https://github.com/KrisEhl/OpenResearch/commit/56015a23) |
 | 2026-12-22 | Progress chart zooms by value and remembers its view | [`56015a23`](https://github.com/KrisEhl/OpenResearch/commit/56015a23) |
@@ -53,9 +60,45 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 | 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
 | 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
 
+### The home moves to another machine
+
+`orx home hand-off ssh:<machine>`, or "Hand off" next to an ssh standby in Settings, Compute: orx makes a last standby copy, the machine takes over from it and this computer stops starting runs. `orx home take-over` on a machine that holds a standby copy does the same after the old home is lost. Paths in the store are rewritten with the data-folder repair upstream already has, and each chat's agent starts a new session from what is stored. Every home has a counter, kept in the store and in `~/.orx/home.json` on the machines it uses; a home that sees a higher one stops starting runs and copies until the user runs `orx home claim`. The target needs this fork's orx: `node scripts/install-fork-remote.mjs <machine>` builds and installs it. Agent sign-ins and keys are never copied. Runs still going on the old home's own computer block a hand-off.
+
+Files: `crates/runs/src/commands/home.rs`, `crates/orx/src/commands/home.rs`, `crates/chats/src/switch.rs`, `crates/remote/src/ssh.rs`, `scripts/install-fork-remote.mjs`, `ui/src/components/machines/Standbys.tsx`, `e2e/tests/standby.spec.ts`.
+
+### Standby copies of the store and data folder
+
+`orx standby add ssh:<machine>` or a folder, also under Settings, Compute. Every 10 minutes orx copies a snapshot of the store, `settings.json`, the data folder and project folders outside it (without what their `.gitignore` leaves out). Only the user sets it; an agent is refused. Needs `rsync` on both sides.
+
+Files: `crates/runs/src/commands/standby.rs`, `crates/orx/src/commands/standby.rs`, `ui/src/components/machines/Standbys.tsx`, `e2e/tests/standby.spec.ts`.
+
+### A chat starts fresh from the research record
+
+`/fresh` in a chat, or the button in a swarm member's chat header: the agent gets one turn to bring `research.md` up to date and write a handoff note, then the chat continues in a new agent session told to read the record, the note, the queue and its runs. `/fresh-now` skips the first turn. The chat keeps its id, its runs and its place in a swarm.
+
+Files: `crates/chats/src/fresh.rs`, `crates/chats/src/switch.rs`, `crates/chats/src/handoff.rs`, `ui/src/components/ChatPanel.tsx`, `ui/src/components/chat/Message.tsx`, `e2e/tests/fresh.spec.ts`.
+
+### The record holds duties and decisions and is checked against runs
+
+`research.md` gains `## Duties`, `## Decisions` and `## Runs not used`, shown in the Findings tab. `orx research check` and the launch refusal now also read the store: a finding that rests on an unknown run and a `Q<n>` under Next that is not in the queue are problems; a finished experiment no finding rests on is a note.
+
+Files: `crates/projects/src/research.rs`, `crates/runs/src/commands/record.rs`, `ui/src/components/FindingsTab.tsx`, `shipped-prompts/skills/orx-research-record/SKILL.md`, `e2e/tests/fresh.spec.ts`.
+
+### Checkpoints, stuck runs and restart by the user only
+
+Every queued run gets `ORX_ATTEMPT` and `ORX_CHECKPOINT_DIR`, a folder that outlives the run; `orx exp run --resumable` says the run continues from it, and for an ssh machine the folder is copied home every 10 minutes. A run whose machine is unreachable for 10 minutes, lost or held is listed as stuck in the chat's runs list and its chat is told once; a run with no log output for 15 minutes is listed as quiet. orx never restarts a run. The user does, with "Restart on <machine>" or `orx queue restart`; an agent is refused.
+
+Files: `crates/runs/src/commands/durable.rs`, `crates/runs/src/env.rs`, `crates/compute/src/adapters/ssh.rs`, `ui/src/components/run/QueuedRuns.tsx`, `shipped-prompts/skills/orx-experiment-runs/references/resumable.md`, `e2e/tests/queue.spec.ts`.
+
+### Runs queue for cores and GPUs per machine
+
+With `queueRuns: true` in settings, `orx exp run` queues a run that cannot start and orx starts it when its machine has the cores and GPUs it asked for (`--cpus`, `--gpus`), in order, with `--after`, `--after-ok` and `--priority`. `orx queue` lists and changes the queue. Settings, Compute, "Room for runs" sets per machine the cores and GPUs orx may use, the hours it is on and a start switch. Off, a run that cannot start is refused as before; cores, GPUs and hours apply either way. The store gains the tables `run_queue`, `machines`, `scheduler_events`, `standbys` and `home_state` in migration `9001`, and a copy is kept as `store.db.before-fork` before it first runs.
+
+Files: `crates/runs/src/commands/queue.rs`, `crates/runs/src/db/queue.rs`, `crates/store/migrations/9001_fork_run_queue/`, `crates/orx/src/commands/queue.rs`, `ui/src/components/machines/RunMachines.tsx`, `ui/src/components/run/QueuedRuns.tsx`, `e2e/tests/queue.spec.ts`.
+
 ### Cost tab shows where agent work goes
 
-A per-project tab (Cmd+Shift+K) built only from what orx already stores: turns, failures, retries, time and tokens (in, cached, not cached, out) by who started the turn, by chat and by model; the turns spent keeping the research record, writing status notes or hitting a refused launch; tool calls and `orx` commands with their timing; and the latest failures with their error text. Agents supply nothing and nothing leaves the machine. The tab's open state lives in localStorage, because the saved tab kinds are a shipped contract.
+A per-project tab (Cmd+Shift+K) built only from what orx already stores: turns, failures, retries, time and tokens (in, cached, not cached, out) by who started the turn, by chat and by model; the turns spent keeping the research record, starting or stopping research between messages, or hitting a refused launch; tool calls and `orx` commands with their timing; and the latest failures with their error text. Agents supply nothing and nothing leaves the machine. The tab's open state lives in localStorage, because the saved tab kinds are a shipped contract.
 
 Files: `crates/orx/src/commands/up/cost.rs`, `crates/turns/src/db/cost.rs`, `ui/src/components/CostTab.tsx`, `ui/src/api.ts`, `ui/src/workspaceState.ts`, `ui/src/workspaceTabs.ts`, `e2e/tests/findings.spec.ts`.
 
