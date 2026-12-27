@@ -138,13 +138,9 @@ impl Api {
         super::require_caller_settings(&args, &super::absolute_config_dir())
             .await
             .map_err(warned)?;
-        let swarm_slot = match &args.chat_session_id {
-            Some(chat) => chats::wire::admit_swarm_run(chat).await.map_err(warned)?,
-            None => None,
-        };
         let id = self
             .runs
-            .launch(args, Box::new((admission, swarm_slot)))
+            .launch(args, Box::new(admission))
             .await
             .map_err(warned)?;
         Ok((id, backend, warnings))

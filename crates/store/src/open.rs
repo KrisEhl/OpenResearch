@@ -161,8 +161,46 @@ fn require_known_migrations(conn: &mut SqliteConnection, path: &Path) -> Result<
     Ok(())
 }
 
+const FIRST_FORK_MIGRATION: &str = "9001";
+
+fn keep_copy_before_fork(conn: &mut SqliteConnection, path: &Path) -> Result<()> {
+    let unread = |error: diesel::result::Error| {
+        anyhow!(
+            "Could not read which migrations {} has: {error}",
+            path.display()
+        )
+    };
+    let Some(applied) = store_sql::applied_migrations(conn).map_err(unread)? else {
+        return Ok(());
+    };
+    if applied.is_empty()
+        || applied
+            .iter()
+            .any(|version| version.as_str() >= FIRST_FORK_MIGRATION)
+    {
+        return Ok(());
+    }
+    let copy = path.with_extension("db.before-fork");
+    if copy
+        .try_exists()
+        .with_context(|| format!("Could not read {}", copy.display()))?
+    {
+        return Ok(());
+    }
+    store_sql::copy_into(conn, &copy.to_string_lossy()).map_err(|error| {
+        anyhow!(
+            "Could not keep a copy of {} at {} before changing it: {error}. {} has not been changed.",
+            path.display(),
+            copy.display(),
+            path.display()
+        )
+    })?;
+    Ok(())
+}
+
 pub fn migrate(conn: &mut SqliteConnection, path: &Path) -> Result<()> {
     require_known_migrations(conn, path)?;
+    keep_copy_before_fork(conn, path)?;
     conn.run_pending_migrations(MIGRATIONS).map_err(|error| {
         anyhow!(
             "Could not update the database at {}: {error}",

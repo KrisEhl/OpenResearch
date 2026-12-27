@@ -1863,6 +1863,42 @@ impl Command for SendChatMessage {
     }
 }
 
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct FreshChatReq {
+    #[serde(default)]
+    pub prepare: bool,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct FreshChatReply {
+    ok: bool,
+}
+
+pub struct StartChatFresh;
+
+impl Command for StartChatFresh {
+    const NAME: &'static str = "chats.fresh";
+    const METHOD: Option<Method> = Some(Method::POST);
+    const PATH: &'static str = "/api/chat/sessions/{id}/fresh";
+    type Path = SessionPath;
+    type Input = FreshChatReq;
+    type Output = FreshChatReply;
+    type Error = ApiError;
+    type Cx = Cx;
+
+    async fn handle(
+        cx: Cx,
+        SessionPath { id }: SessionPath,
+        req: FreshChatReq,
+    ) -> std::result::Result<FreshChatReply, ApiError> {
+        cx.host.admit(Admit::Server)?;
+        cx.host.admit(Admit::DataDir)?;
+        cx.chat.fresh_from_record(&id, req.prepare).await?;
+        Ok(FreshChatReply { ok: true })
+    }
+}
+
 pub struct TakeOverChat;
 
 impl Command for TakeOverChat {
@@ -1977,7 +2013,7 @@ pub async fn submit_chat_message(
         state.chat.user_wrote(&id).await?;
         let result = state
             .chat
-            .take_over(submission, agent, message, true)
+            .take_over(submission, agent, message, true, false)
             .await
             .map_err(conflict_or)?;
         if result.existing {

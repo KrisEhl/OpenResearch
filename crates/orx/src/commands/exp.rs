@@ -153,7 +153,23 @@ async fn launch(mut args: crate::ExpRunArgs) -> Result<()> {
     if args.invocation_context.is_none() && in_chat {
         args.codex_thread_id = std::env::var("CODEX_THREAD_ID").ok();
     }
-    let launched = invoke::<v2::CreateRun>(&(), &args).await?;
+    let asked = invoke::<v2::CreateRun>(&(), &args).await?;
+    if let Some(queued) = asked.queued {
+        println!(
+            "\u{2713} Queued as {} (number {} in line): {}.",
+            queued.label, queued.position, queued.reason
+        );
+        println!(
+            "It starts by itself when that clears, and its result reaches this chat like any run's. \
+             Do not wait or retry: go on with other work. See the queue with `orx queue`; \
+             drop this run with `orx queue cancel {}`.",
+            queued.label
+        );
+        return Ok(());
+    }
+    let launched = asked
+        .started
+        .ok_or_else(|| anyhow!("orx answered without a run or a queue place."))?;
     for warning in &launched.warnings {
         eprintln!("{warning}");
     }

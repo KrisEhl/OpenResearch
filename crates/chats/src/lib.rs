@@ -7,6 +7,7 @@ mod delegation;
 mod env_request;
 mod events;
 mod forks;
+mod fresh;
 mod handoff;
 mod instructions;
 mod news;
@@ -30,7 +31,7 @@ pub mod wire {
         stays_in_attachments_dir, UploadedAttachment,
     };
     pub use crate::queue::legacy_opening_message;
-    pub use crate::swarm::admit_swarm_run;
+    pub use crate::swarm::{directs_swarm_of, swarm_share, tell_queue_change, SwarmShare};
     pub use crate::view::{Background, ChatSessionView, DelegateLink, PendingProject, QueuedItem};
     pub use crate::SendMessageResult;
 
@@ -2202,6 +2203,7 @@ impl Chats {
                             dispatch_error: None,
                             next_retry_at: None,
                             agent: None,
+                            fresh: false,
                         };
                         ChatsDb(&store).insert_queued_chat_message(&StoredQueuedChatMessage {
                             id: queued_message.id.clone(),

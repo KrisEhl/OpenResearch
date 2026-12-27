@@ -14,6 +14,7 @@ use turns::db::StoredChatTurn;
 use turns::transcript::stored_to_wire;
 
 pub const SWITCH_TOOL: &str = "provider_switch";
+pub const FRESH: &str = "fresh";
 const MAX_TOKENS: usize = 24_000;
 
 pub fn budget(context_window: Option<u64>) -> usize {
@@ -246,17 +247,30 @@ pub fn position(
                 || message.result_native_message_id == session.native_fork_at)
             && !unconfirmed.contains(&message.id)
     });
-    let tail = &path[seen.map_or(0, |index| index + 1)..];
-    let switched = tail.iter().any(|message| {
-        message
-            .native_harness
-            .as_ref()
-            .is_some_and(|harness| *harness != session.harness)
-            || stored_to_wire(message)
-                .parts
-                .iter()
-                .any(|part| part.tool.as_deref() == Some(SWITCH_TOOL))
+    let fresh = path.iter().rposition(|message| {
+        stored_to_wire(message).parts.iter().any(|part| {
+            part.tool.as_deref() == Some(SWITCH_TOOL)
+                && part
+                    .state
+                    .as_ref()
+                    .and_then(|state| state.input.as_ref())
+                    .is_some_and(|input| input[FRESH] == true)
+        })
     });
+    let restarted = fresh.is_some_and(|fresh| seen.is_none_or(|seen| seen < fresh));
+    let seen = if restarted { fresh } else { seen };
+    let tail = &path[seen.map_or(0, |index| index + 1)..];
+    let switched = restarted
+        || tail.iter().any(|message| {
+            message
+                .native_harness
+                .as_ref()
+                .is_some_and(|harness| *harness != session.harness)
+                || stored_to_wire(message)
+                    .parts
+                    .iter()
+                    .any(|part| part.tool.as_deref() == Some(SWITCH_TOOL))
+        });
     let context_window = tail.iter().rev().find_map(|message| {
         stored_to_wire(message)
             .parts

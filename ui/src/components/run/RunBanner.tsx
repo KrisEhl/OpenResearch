@@ -10,6 +10,7 @@ import { runActive } from "../../runDisplay";
 import { plainSentence } from "../../runMonitor/format";
 import { runModel, statedFlag, type RunModel } from "../../runMonitor/model";
 import { shortLabels, summarize } from "../../runMonitor/summary";
+import { QueuedRuns } from "./QueuedRuns";
 import type { ShownRun } from "../../runMonitor/types";
 import type { TabOpenIntent } from "../../tabPreview";
 import type { LogSeek } from "../../logWindow";
@@ -196,7 +197,8 @@ export function RunBanner({ sessionId, agent, members = [], onOpenRun, onOpenRun
     section.current?.querySelector<HTMLElement>(`[data-run-toggle="${CSS.escape(id)}"]`)?.focus();
   });
 
-  if (runs.length === 0 && !listFailed) return null;
+  const queued = <QueuedRuns sessions={new Set([sessionId, ...memberNames.keys()])} owners={memberNames} />;
+  if (runs.length === 0 && !listFailed) return queued;
 
   function toggle(id: string) {
     refocus.current = id;
@@ -251,6 +253,7 @@ export function RunBanner({ sessionId, agent, members = [], onOpenRun, onOpenRun
   return (
     <section ref={section} data-run={single ? runs[0].run.id : undefined} aria-label={m.run_banner_label()} onKeyDown={onKeyDown}>
       <div role="status" className="sr-only">{announcement}</div>
+      {queued}
       {listFailed && (
         <div className="mb-2.5 flex min-h-9 items-center gap-2 rounded-lg border border-border bg-surface py-1 ps-3 pe-1.5 text-sm text-ink-subtext">
           <span role="status" className="min-w-0 flex-1">{m.run_banner_load_failed()}</span>

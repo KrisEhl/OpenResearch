@@ -14,7 +14,7 @@ export function commandLabel(skill: SkillInfo): string {
   return `${skill.plugin ? `${commandDisplayName(skill.plugin)}: ` : ""}${commandDisplayName(skill.name)}`;
 }
 
-export const COMPOSER_COMMANDS = ["plan", "goal", "new", "resume", "model", "compact", "copy", "export", "side"] as const;
+export const COMPOSER_COMMANDS = ["plan", "goal", "new", "resume", "model", "compact", "fresh", "fresh-now", "copy", "export", "side"] as const;
 
 export type ComposerCommandName = (typeof COMPOSER_COMMANDS)[number];
 
@@ -25,6 +25,8 @@ const COMMAND_DESCRIPTIONS: Record<ComposerCommandName, () => string> = {
   resume: () => m.resume_command_description(),
   model: () => m.model_command_description(),
   compact: () => m.compact_command_description(),
+  fresh: () => m.fresh_command_description(),
+  "fresh-now": () => m.fresh_now_command_description(),
   copy: () => m.copy_command_description(),
   export: () => m.export_command_description(),
   side: () => m.side_command_description(),

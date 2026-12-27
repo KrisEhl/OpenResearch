@@ -1286,6 +1286,23 @@ export function ChatPanel({
       case "compact":
         void compactSession();
         return false;
+      case "fresh":
+      case "fresh-now": {
+        const session = openSession;
+        if (!session) return false;
+        const prepare = name === "fresh";
+        showConfirmDialog({
+          title: m.chat_fresh_title(),
+          description: prepare ? m.chat_fresh_body() : m.chat_fresh_body_now(),
+          confirmLabel: m.chat_fresh_confirm(),
+          destructive: true,
+          onConfirm: async () => {
+            await workspace.api.startChatFresh(session.id, prepare);
+          },
+          onCancel: "close",
+        });
+        return true;
+      }
       case "goal":
         edit({ goal: true });
         return false;

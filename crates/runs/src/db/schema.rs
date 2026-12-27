@@ -40,6 +40,23 @@ diesel::table! {
 }
 
 diesel::table! {
+    machines (id) {
+        id -> Text,
+        cpus -> Nullable<BigInt>,
+        gpus -> Nullable<BigInt>,
+        gpus_busy -> Nullable<Text>,
+        dedicated_cpus -> Nullable<BigInt>,
+        dedicated_gpus -> Nullable<Text>,
+        sampled_at -> Nullable<BigInt>,
+        on_from -> Nullable<BigInt>,
+        on_until -> Nullable<BigInt>,
+        held -> Bool,
+        suspends -> Nullable<BigInt>,
+        updated_at -> BigInt,
+    }
+}
+
+diesel::table! {
     run_collections (run_id, kind) {
         run_id -> Text,
         kind -> Text,
@@ -83,6 +100,36 @@ diesel::table! {
 }
 
 diesel::table! {
+    run_queue (id) {
+        id -> BigInt,
+        project_id -> Text,
+        experiment_id -> Text,
+        chat_session_id -> Nullable<Text>,
+        machine -> Nullable<Text>,
+        args_json -> Text,
+        needs_cpus -> BigInt,
+        needs_gpus -> BigInt,
+        gpu_devices -> Nullable<Text>,
+        commit_sha -> Nullable<Text>,
+        priority -> BigInt,
+        rank -> BigInt,
+        after_json -> Text,
+        state -> Text,
+        reason -> Nullable<Text>,
+        run_id -> Nullable<Text>,
+        resumable -> Bool,
+        attempt -> BigInt,
+        past_runs -> Text,
+        copied_at -> Nullable<BigInt>,
+        copy_error -> Nullable<Text>,
+        copy_done -> Bool,
+        told_lost_at -> Nullable<BigInt>,
+        created_at -> BigInt,
+        updated_at -> BigInt,
+    }
+}
+
+diesel::table! {
     runs (id) {
         id -> Text,
         experiment_id -> Text,
@@ -115,6 +162,28 @@ diesel::table! {
         started_at -> Nullable<BigInt>,
         ended_at -> Nullable<BigInt>,
         exit_code -> Nullable<BigInt>,
+    }
+}
+
+diesel::table! {
+    standbys (id) {
+        id -> BigInt,
+        target -> Text,
+        created_at -> BigInt,
+        copied_at -> Nullable<BigInt>,
+        copy_error -> Nullable<Text>,
+        copy_ms -> Nullable<BigInt>,
+    }
+}
+
+diesel::table! {
+    scheduler_events (id) {
+        id -> BigInt,
+        at -> BigInt,
+        entry_id -> Nullable<BigInt>,
+        machine -> Nullable<Text>,
+        kind -> Text,
+        detail -> Text,
     }
 }
 
@@ -178,11 +247,14 @@ diesel::joinable!(watch_look_runs -> watch_looks (look_id));
 diesel::allow_tables_to_appear_in_same_query!(
     chat_runs,
     local_experiments,
+    machines,
     remote_cleanups,
     run_collections,
     run_monitor_events,
     run_notices,
+    run_queue,
     runs,
+    scheduler_events,
     watch_auth_refusals,
     watch_counts,
     watch_look_runs,

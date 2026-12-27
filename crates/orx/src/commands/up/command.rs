@@ -201,11 +201,12 @@ fn agents_wiring(state: Server) -> agents::commands::Wiring {
     }
 }
 
-fn runs_wiring(
+pub(super) fn runs_wiring(
     chat: Arc<chats::Chats>,
     turns: Arc<turns::Turns>,
     api: Arc<super::api_v2::Api>,
 ) -> runs::commands::Wiring {
+    let queue_chat = chat.clone();
     runs::commands::Wiring::new(
         Box::new(move |experiment, args| {
             let api = api.clone();
@@ -227,7 +228,50 @@ fn runs_wiring(
         }),
         crate::local::demo::run_label,
         crate::commands::exp_estimate::estimate,
+        queue_wiring(queue_chat),
     )
+}
+
+fn queue_wiring(chat: Arc<chats::Chats>) -> runs::commands::QueueWiring {
+    runs::commands::QueueWiring {
+        share: Box::new(|session| {
+            Ok(
+                chats::wire::swarm_share(session)?.map(|share| runs::commands::queue::Share {
+                    swarm: share.swarm,
+                    title: share.title,
+                    status: share.status,
+                    cap: share.cap,
+                    used: share.used,
+                }),
+            )
+        }),
+        directs: Box::new(chats::wire::directs_swarm_of),
+        tell: Box::new(move |session, entry, text| {
+            let chat = chat.clone();
+            Box::pin(async move {
+                chats::wire::tell_queue_change(&chat, &session, entry, text).await;
+            })
+        }),
+        machine: Box::new(|project, args| {
+            let (mut backend, mut flavor) = (args.backend.clone(), args.flavor.clone());
+            crate::local::apply_compute_default(
+                &store::Store::open()?,
+                project,
+                &mut backend,
+                &mut flavor,
+            )?;
+            Ok(match backend.as_deref().unwrap_or("local") {
+                "local" | "tinker" => Some(runs::commands::queue::LOCAL_MACHINE.to_string()),
+                "ssh" => args
+                    .host
+                    .clone()
+                    .or(system::settings::read()?.ssh.default_host)
+                    .filter(|host| !host.trim().is_empty())
+                    .map(|host| format!("ssh:{host}")),
+                _ => None,
+            })
+        }),
+    }
 }
 
 pub(super) fn compute_wiring(
@@ -544,6 +588,9 @@ commands![
     runs::commands::CreateExperiment,
     projects::routes::CreateProject,
     compute::commands::workspaces::CreateRemoteSession,
+    runs::commands::queue::ChangeMachine,
+    runs::commands::queue::ChangeQueue,
+    runs::commands::standby::ChangeStandbys,
     runs::commands::engine::CreateRun,
     projects::routes::CreateScratchProject,
     chats::commands::swarm::CreateSwarm,
@@ -583,6 +630,8 @@ commands![
     super::data_dir::GetDataDir,
     super::env_vars::GetEnvSettings,
     runs::commands::GetExperiment,
+    runs::commands::queue::GetQueue,
+    runs::commands::standby::GetStandbys,
     super::git_settings::GetGitSettings,
     compute::commands::GetHfSettings,
     compute::commands::GetK8sSettings,
@@ -601,7 +650,7 @@ commands![
     projects::routes::files::GetProjectFile,
     super::publish::GetProjectLink,
     super::cost::GetProjectCost,
-    projects::routes::research::GetProjectResearch,
+    runs::commands::record::GetProjectResearch,
     projects::routes::settings::GetProjectSettings,
     super::ui_state::GetProjectUiState,
     super::network::GetPublicNetwork,
@@ -764,6 +813,7 @@ commands![
     chats::commands::swarm::SwitchMemberAgent,
     projects::routes::latex::SyncOverleaf,
     chats::commands::TakeOverChat,
+    chats::commands::StartChatFresh,
     agents::commands::acp::TestAcpHarness,
     super::trackio::TrackioMetrics,
     super::trackio::TrackioPreflight,

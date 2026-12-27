@@ -1,7 +1,7 @@
 use crate::commands::up::ProjectIdPath;
 use crate::plane::local_plane::invoke;
 use chats::commands::{EndResearch, SessionPath, StartResearch, StartResearchRequest};
-use projects::routes::research::GetProjectResearch;
+use runs::commands::record::GetProjectResearch;
 use system::error::{anyhow, Result};
 
 pub async fn run(args: crate::ResearchArgs) -> Result<()> {
@@ -44,6 +44,9 @@ async fn check(project_id: Option<String>) -> Result<()> {
             found.path
         ));
     };
+    for note in &research.notes {
+        println!("Note, {}: {}", note.place, note.message);
+    }
     if research.problems.is_empty() {
         println!("\u{2713} {} has no problems.", found.path);
         return Ok(());

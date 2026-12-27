@@ -31,7 +31,7 @@ const SOURCES: Record<string, () => string> = {
   recovery: m.cost_src_recovery,
   compaction: m.cost_src_compaction,
   record: m.cost_proc_record,
-  report: m.cost_proc_report,
+  research: m.cost_proc_research,
   refused_record: m.cost_proc_refused_record,
   refused_learned: m.cost_proc_refused_learned,
   refused_metric: m.cost_proc_refused_metric,

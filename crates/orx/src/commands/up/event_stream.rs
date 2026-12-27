@@ -267,7 +267,8 @@ fn push_chat_run_events(
     cursor: &mut EventCursor,
     out: &mut Vec<UiEvent>,
 ) -> Result<()> {
-    let shown_runs = serde_json::to_value(engine.shown_runs(store)?)?;
+    let shown_runs =
+        serde_json::to_value((engine.shown_runs(store)?, ::runs::queue_stamp(store)?))?;
     if cursor.chat_shown_runs.as_ref() != Some(&shown_runs) {
         out.push(UiEvent::ChatRuns {});
         cursor.chat_shown_runs = Some(shown_runs);

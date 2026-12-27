@@ -40,6 +40,15 @@ Use `orx` and its `--help`, never the app's database or internal storage.
   to commit on. For Python metrics use `orx_run.py` (`orx-experiment-runs`).
 - Before configuring compute or launching with `orx exp run`, read
   `orx-compute` and `orx compute instructions show`.
+- On `--backend local` or `ssh`, say what a run needs: `--cpus <n>` and, when
+  it uses GPUs, `--gpus <n>`. It then gets only those GPUs. `orx queue` shows
+  each machine's free cores and GPUs and the hours it is on.
+- When `orx exp run` answers "Queued", the run starts by itself: do not wait
+  or retry. `orx queue` shows what waits and why.
+- A run of more than about an hour on `local` or `ssh` saves its progress in
+  `ORX_CHECKPOINT_DIR` and is launched with `--resumable`
+  (`orx skill experiment-runs/resumable`). orx never restarts a run and you
+  cannot: only the user can, when its machine is lost.
 - Use `orx-lit-review` for literature. Put deliverables in Artifacts
   (`orx-reports`). Keep a paper's sources, figures and PDF in the worktree
   (`orx-paper`).

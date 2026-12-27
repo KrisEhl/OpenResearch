@@ -154,7 +154,9 @@ pub struct ExpRunArgs {
     /// Not supported with `--backend ray` (Ray Jobs have no time limit).
     #[arg(long)]
     pub timeout: Option<String>,
-    /// Cores for the job (with `--backend slurm`): `#SBATCH --cpus-per-task=`.
+    /// Cores the run needs. With `--backend local` or `ssh`, orx starts it only where that many of
+    /// the machine's cores are free, and passes the number to the run as `ORX_CPUS` (default 1).
+    /// With `--backend slurm`: `#SBATCH --cpus-per-task=`.
     /// Omitted falls back to the slurm settings, then the partition default —
     /// which on many clusters is a single core, whatever the GPU request.
     #[arg(long)]
@@ -190,6 +192,28 @@ pub struct ExpRunArgs {
     #[arg(long)]
     #[serde(default)]
     pub force: bool,
+    /// GPUs the run needs (with `--backend local` or `ssh`; default 0). orx starts it only where
+    /// that many are free and shows the run just those through `CUDA_VISIBLE_DEVICES`.
+    #[arg(long)]
+    pub gpus: Option<u32>,
+    /// Start only after this run, or queued run like Q12, has ended; repeatable.
+    #[arg(long, value_name = "RUN")]
+    #[serde(default)]
+    pub after: Vec<String>,
+    /// Start only after this run, or queued run like Q12, has ended well; repeatable. If it
+    /// fails, this one is put on hold.
+    #[arg(long = "after-ok", value_name = "RUN")]
+    #[serde(default)]
+    pub after_ok: Vec<String>,
+    /// Where this run goes in the queue when it has to wait: low, normal or high.
+    #[arg(long)]
+    pub priority: Option<String>,
+    /// The run saves its progress in `ORX_CHECKPOINT_DIR` and continues from there when it is
+    /// started again (with `--backend local` or `ssh`). orx copies that folder home, and when
+    /// the run's machine is lost, the user can restart the run on another one.
+    #[arg(long)]
+    #[serde(default)]
+    pub resumable: bool,
     /// The chat that ran `orx exp run`, which `orx up` takes from the request's caller.
     #[arg(skip)]
     #[serde(skip)]

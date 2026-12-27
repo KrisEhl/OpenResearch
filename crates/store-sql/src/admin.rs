@@ -43,3 +43,9 @@ pub fn applied_migrations(conn: &mut SqliteConnection) -> QueryResult<Option<Vec
     .load::<String>(conn)
     .map(Some)
 }
+
+pub fn copy_into(conn: &mut SqliteConnection, path: &str) -> QueryResult<usize> {
+    diesel::sql_query("VACUUM INTO ?")
+        .bind::<Text, _>(path)
+        .execute(conn)
+}

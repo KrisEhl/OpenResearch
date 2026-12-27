@@ -347,7 +347,20 @@ impl Ssh {
         }
         env.extend(options.env);
         let env: BTreeMap<_, _> = crate::jobs::default_python_env(&env).into_iter().collect();
-        let run_sh = options.run_sh.unwrap_or_else(|| intent.run.command.clone());
+        let mut env = env;
+        let mut run_sh = options.run_sh.unwrap_or_else(|| intent.run.command.clone());
+        if let Some(home_copy) = env.remove(crate::CHECKPOINT_DIR_ENV) {
+            let name = Path::new(&home_copy)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned());
+            if let (Some(name), None) = (name, &options.container) {
+                let dir = sh_quote(&format!("../../../checkpoints/{name}"));
+                run_sh = format!(
+                    "mkdir -p {dir} && export {}=\"$(cd {dir} && pwd)\" || exit 1\n{run_sh}",
+                    crate::CHECKPOINT_DIR_ENV
+                );
+            }
+        }
         let (run_sh, env, cancel_sh) = match options.container {
             Some(container) => {
                 let exports = env

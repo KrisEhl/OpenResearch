@@ -364,7 +364,7 @@ static THIS_COMPUTER: Mutex<ThisComputer> = Mutex::new(ThisComputer {
     sample: None,
 });
 
-fn this_computer() -> MachineUsage {
+pub(super) fn this_computer() -> MachineUsage {
     let mut latest = THIS_COMPUTER.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((at, usage)) = &latest.sample {
         if at.elapsed() < THIS_COMPUTER_TTL {
@@ -900,7 +900,7 @@ fn sampled(response: Response) -> Result<MachineUsage> {
     }
 }
 
-async fn sample(runs: &Runs, host: LiveHost) -> Result<Option<MachineUsage>> {
+pub(super) async fn sample(runs: &Runs, host: LiveHost) -> Result<Option<MachineUsage>> {
     runs.request_live(host, Request::Sample {})
         .await?
         .map(sampled)

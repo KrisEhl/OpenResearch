@@ -58,7 +58,20 @@ Rests on: A1, S3, run measured-warm-up-searched-order
 Replaces: F5 — the warm-up rate in F5 was invented
 
 ## Next
-- What you will do next, one line each.
+- What you will do next, one line each. Name a queued run by its label, like Q12.
+
+## Duties
+### T1: Keep the submission in step with the best result
+Owner: director
+Until: the competition closes
+
+## Decisions
+### D2: Stopped maintaining the HTML dashboard
+Why: The Findings tab shows the same from this record.
+Replaces: D1
+
+## Runs not used
+- warm-start-sweep — the seed was fixed by mistake, so it says nothing
 
 ## Sources
 ### S3: Lodi et al. 2020, Engine performance in a cold-start diesel engine
@@ -91,7 +104,7 @@ sentence cannot.
 
 - The tab shows each line as you wrote it, so write every value as a
   sentence a reader can take in alone.
-- Give every item an id (`F`, `A`, `S`, `Q` and a number) and never reuse or
+- Give every item an id (`F`, `A`, `S`, `Q`, `T`, `D` and a number) and never reuse or
   renumber one.
 - A finding states one thing. `Rests on` names the assumptions, sources and
   runs behind it; a run is named by its experiment's slug.
@@ -113,6 +126,22 @@ check. `If wrong` says how the result changes, with a number when you have one.
 
 Only what the user alone can answer or decide. Remove a question when it is
 answered, and record the answer in a finding or an assumption.
+
+## Duties, decisions and runs
+
+Your chat can be restarted from this record at any time, and what is not in
+it is then gone.
+
+- A duty is something to keep doing, such as a submission to keep current or
+  a check to repeat. `Owner` is the director or a member's name. A duty that
+  is not listed here is not a duty: when you stop one, remove it and add a
+  decision saying why.
+- A decision is a choice that changes what anyone does next, with its reason.
+  When it is overturned, add a new one with `Replaces: D1`.
+- Every finished run either stands behind a finding (`Rests on: run <slug>`)
+  or is listed under Runs not used with the reason. `orx research check`
+  names the ones in neither place, and refuses a `Rests on` run or a queued
+  run in Next that does not exist.
 
 ## Sources and searches
 

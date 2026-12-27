@@ -5,6 +5,12 @@ import { expect as baseExpect, send, test } from '../src/test.ts'
 
 const expect = baseExpect.configure({ timeout: 30_000 })
 
+test.afterEach(({ orx }) => {
+  const settings = path.join(orx.config, 'settings.json')
+  const { requireLearnedSince: _, ...rest } = JSON.parse(readFileSync(settings, 'utf8'))
+  writeFileSync(settings, JSON.stringify(rest))
+})
+
 test('a chat cannot launch a run while an answered experiment of its own has no Learned line', async ({ page, project, agent, runs, orx }) => {
   test.slow()
   const dir = path.join(orx.root, `learned-${project.id}`)

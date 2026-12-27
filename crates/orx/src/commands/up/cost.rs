@@ -191,8 +191,8 @@ fn walk(parts: &Value, seen: &mut Seen) {
         if command.contains("research.md") || name == "orx research check" {
             seen.process.insert("record");
         }
-        if name == "orx milestone" {
-            seen.process.insert("report");
+        if matches!(name.as_str(), "orx research start" | "orx research stop") {
+            seen.process.insert("research");
         }
         if said.contains("Run not started.") {
             seen.process.insert(if said.contains("research record") {

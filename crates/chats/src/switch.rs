@@ -101,6 +101,60 @@ impl Chats {
         Ok(session)
     }
 
+    pub(crate) async fn start_fresh(self: &Arc<Self>, session_id: &str) -> Result<()> {
+        let store = Store::open()?;
+        let session = store
+            .get_chat_session(session_id)?
+            .ok_or_else(|| anyhow!("chat session not found"))?;
+        let agent = account::StoredAgentSelection {
+            harness: session.harness.clone(),
+            profile: session.profile_id.clone(),
+            model: session.model.clone(),
+            service_tier: session.service_tier.clone(),
+            permission_mode: session.permission_mode.clone(),
+            reasoning_level: session.reasoning_level.clone(),
+        };
+        let name = agents::agent(&session.harness).map(|agent| agent.spec().name.clone());
+        let mut part = WirePart::tool("provider_switch", handoff::SWITCH_TOOL, "completed", None);
+        part.state.as_mut().unwrap().input = Some(json!({
+            "fromHarness": session.harness,
+            "fromModel": session.model,
+            "fromProfile": session.profile_id,
+            "profile": session.profile_id,
+            "harness": session.harness,
+            "name": name,
+            "model": session.model,
+            handoff::FRESH: true,
+        }));
+        let marker = StoredChatMessage {
+            id: format!("msg_{}", uuid::Uuid::new_v4()),
+            session_id: session_id.to_string(),
+            role: "assistant".into(),
+            parts_json: serde_json::to_value(&[part])?,
+            created_at: now_ms(),
+            completed_at: Some(now_ms()),
+            parent_id: session.active_leaf_id.clone(),
+            base_native_session_id: session.native_session_id.clone(),
+            result_native_session_id: None,
+            result_native_message_id: None,
+            native_harness: Some(session.harness.clone()),
+        };
+        ChatsDb(&store).switch_chat_agent(
+            self.owners,
+            &agent,
+            None,
+            None,
+            &marker,
+            session.plan_mode,
+        )?;
+        drop(store);
+        agents::end_session(session_id, agents::contract::EndReason::Ended).await;
+        self.emit(TurnEvent::message(&stored_to_wire(&marker), session_id));
+        self.emit_session(Store::open()?.get_chat_session(session_id)?)
+            .await;
+        Ok(())
+    }
+
     pub(crate) async fn switch_agent(
         self: &Arc<Self>,
         session: StoredChatSession,
@@ -209,6 +263,7 @@ impl Chats {
         agent: account::StoredAgentSelection,
         req: QueueMessageRequest,
         interrupt: bool,
+        fresh: bool,
     ) -> Result<SendMessageResult> {
         let QueueMessageRequest {
             text,
@@ -269,9 +324,10 @@ impl Chats {
                 dispatch_error: None,
                 next_retry_at: None,
                 agent: Some(agent),
+                fresh,
             };
             let mut created_at = now_ms();
-            if let Some(row) = queue.first() {
+            if let Some(row) = queue.first().filter(|_| !fresh) {
                 let first = QueuedMessage::deserialize(&row.payload_json)?;
                 if running.is_some() || !first.same_takeover(message.agent.as_ref()) {
                     created_at = row.created_at - 1;
@@ -307,7 +363,12 @@ impl Chats {
         self: &Arc<Self>,
         session_id: &str,
         agent: account::StoredAgentSelection,
+        fresh: bool,
     ) -> Result<()> {
+        if fresh {
+            self.start_fresh(session_id).await?;
+            return self.reset_queued_settings(session_id, None);
+        }
         let session = Store::open()?
             .get_chat_session(session_id)?
             .ok_or_else(|| anyhow!("chat session not found"))?;

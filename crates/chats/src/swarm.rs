@@ -943,9 +943,15 @@ fn build_kickoff_prompt(
         ));
     }
     if let Some(cap) = swarm.config.max_concurrent_runs {
-        constraints.push(format!(
-            "Max concurrent runs across swarm: {cap}, counting runs still waiting on the backend. `orx exp run` refuses launches past it: when the swarm is full, commit your next experiment, post it on the board, and launch it when a slot frees."
-        ));
+        constraints.push(if queue_runs() {
+            format!(
+                "Max concurrent runs across swarm: {cap}. Ask for a run with `orx exp run` whenever an experiment is ready: when the swarm or the machine is full, orx queues it and starts it by itself when a slot frees. Do not wait or retry. Queue follow-ups with `--after <run>` or `--after-ok <run>`, and see the queue with `orx queue`."
+            )
+        } else {
+            format!(
+                "Max concurrent runs across swarm: {cap}, counting runs still waiting on the backend. `orx exp run` refuses launches past it: when the swarm is full, commit your next experiment, post it on the board, and launch it when a slot frees."
+            )
+        });
     }
     if let Some(limit) = swarm.config.spend_limit_usd {
         constraints.push(format!(
@@ -1422,52 +1428,80 @@ fn swarm_run_counts(
     Ok((running, queued, done, active_by_session))
 }
 
-pub async fn admit_swarm_run(session_id: &str) -> Result<Option<tokio::sync::OwnedMutexGuard<()>>> {
-    let (swarm, cap) = {
-        let store = Store::open()?;
-        let Some(member) = ChatsDb(&store).get_swarm_member_by_session(session_id)? else {
-            return Ok(None);
-        };
-        let swarm = ChatsDb(&store)
-            .get_swarm(&member.swarm_id)?
-            .ok_or_else(|| anyhow!("Swarm {} not found.", member.swarm_id))?;
-        let Some(cap) = swarm.config.max_concurrent_runs.filter(|&cap| cap > 0) else {
-            return Ok(None);
-        };
-        (swarm, cap as usize)
-    };
+fn queue_runs() -> bool {
+    system::settings::read().is_ok_and(|settings| settings.queue_runs == Some(true))
+}
 
-    static GATES: OnceLock<std::sync::Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
-    let gate = GATES
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .entry(swarm.id.clone())
-        .or_default()
-        .clone();
-    let guard = gate.lock_owned().await;
+pub struct SwarmShare {
+    pub swarm: String,
+    pub title: String,
+    pub status: String,
+    pub cap: Option<usize>,
+    pub used: usize,
+}
 
+pub fn swarm_share(session_id: &str) -> Result<Option<SwarmShare>> {
     let store = Store::open()?;
+    let Some(member) = ChatsDb(&store).get_swarm_member_by_session(session_id)? else {
+        return Ok(None);
+    };
+    let swarm = ChatsDb(&store)
+        .get_swarm(&member.swarm_id)?
+        .ok_or_else(|| anyhow!("Swarm {} not found.", member.swarm_id))?;
     let members = ChatsDb(&store).list_swarm_members(&swarm.id)?;
-    let (running, queued, _, active_by_session) = swarm_run_counts(&store, &swarm, &members)?;
-    if running + queued < cap {
-        return Ok(Some(guard));
-    }
+    let (running, queued, _, _) = swarm_run_counts(&store, &swarm, &members)?;
+    Ok(Some(SwarmShare {
+        cap: swarm
+            .config
+            .max_concurrent_runs
+            .filter(|&cap| cap > 0)
+            .map(|cap| cap as usize),
+        used: running + queued,
+        swarm: swarm.id,
+        title: swarm.title,
+        status: swarm.status,
+    }))
+}
 
-    let holders = members
-        .iter()
-        .filter_map(|member| {
-            let active = active_by_session.get(&member.session_id)?;
-            Some(format!("@{} has {active}", member.name))
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
-    bail!(
-        "Swarm \"{}\" is at its limit of {cap} concurrent run(s) ({holders}), so this run was not started. \
-         Commit your next experiment, post it with `swarm_post` so peers know it is ready, \
-         and run `orx exp run` again when `swarm_read` shows a free slot.",
-        swarm.title
-    )
+pub fn directs_swarm_of(caller_session_id: &str, member_session_id: &str) -> Result<bool> {
+    let store = Store::open()?;
+    let Some(member) = ChatsDb(&store).get_swarm_member_by_session(member_session_id)? else {
+        return Ok(false);
+    };
+    Ok(ChatsDb(&store)
+        .get_swarm(&member.swarm_id)?
+        .is_some_and(|swarm| {
+            swarm.session_id == caller_session_id
+                || swarm.companion_session_id.as_deref() == Some(caller_session_id)
+        }))
+}
+
+pub async fn tell_queue_change(chat: &Arc<Chats>, session_id: &str, entry: i64, text: String) {
+    let display = OrxDisplay {
+        text: format!("Queued run Q{entry} needs a look"),
+        source: OrxSource {
+            kind: OrxKind::Task,
+            from: None,
+            status: None,
+            post_ids: Vec::new(),
+        },
+    };
+    if let Err(error) = chat
+        .steer_message(
+            session_id,
+            QueueMessageRequest {
+                text: format!("{ORX_MESSAGE_PREFIX}{text}"),
+                overrides: TurnOverrides::default(),
+                attachments: Vec::new(),
+                annotations: Vec::new(),
+                client_turn_id: Some(format!("ct_queue_{entry}_{}", now_ms())),
+                orx: Some(display),
+            },
+        )
+        .await
+    {
+        eprintln!("orx queue: could not tell {session_id} about Q{entry}: {error:#}");
+    }
 }
 
 pub async fn mcp_swarm_who(chat: &Chats, caller_session_id: &str, args: &Value) -> Result<String> {
@@ -1485,6 +1519,8 @@ pub async fn mcp_swarm_who(chat: &Chats, caller_session_id: &str, args: &Value) 
         let cap_u = cap as usize;
         let guidance = if running + queued < cap_u {
             "slot free — builders may launch"
+        } else if queue_runs() {
+            "full — ask for your next run anyway; orx queues it and starts it when a slot frees"
         } else {
             "full — commit and post your next experiment, launch when a slot frees"
         };
@@ -2108,6 +2144,7 @@ pub async fn switch_member_agent(
                 client_turn_id: Some(format!("{SWITCH_TURN_PREFIX}{}", uuid::Uuid::new_v4())),
                 orx: Some(display),
             },
+            false,
             false,
         )
         .await?;
@@ -3425,7 +3462,14 @@ pub async fn coordinator_sweep(
                             &state.in_flight_launchers,
                             now,
                         );
-                        let open = cap_u.saturating_sub(running + queued + busy_builders);
+                        let member_sessions: Vec<String> =
+                            members.iter().map(|m| m.session_id.clone()).collect();
+                        let waiting = runs::queue_waiting_for_chats(&store, &member_sessions)?;
+                        let open = if waiting > 0 {
+                            0
+                        } else {
+                            cap_u.saturating_sub(running + queued + busy_builders)
+                        };
                         let last_wave = state.swarm_last_wave.get(&swarm.id).copied().unwrap_or(0);
                         if open == 0
                             || (last_wave > 0

@@ -144,6 +144,8 @@ import { MachineIcon } from "./RemoteIcon";
 import { machineStatus, MachineStatus } from "./MachineStatus";
 import { showRemoteHostDialog } from "./RemoteHostDialog";
 import { ComputeFleetSection } from "./machines/MachineViews";
+import { RunMachinesSection } from "./machines/RunMachines";
+import { StandbysSection } from "./machines/Standbys";
 import { useAgentMachines } from "./machines/usage";
 import { m } from "../paraglide/messages.js";
 import { autoDir, fmtBytes, fmtClock, ltr } from "../i18n";
@@ -3324,6 +3326,8 @@ function ComputeTab({
       ) : (
         <>
           <ComputeFleetSection machine={usageAgent} dialogs={scoped.dialogs} />
+          <RunMachinesSection />
+          <StandbysSection />
           <DefaultComputeSection settings={settings} project={project} />
           <section className="mb-8">
             <div className="mb-3 flex items-center justify-between gap-3">

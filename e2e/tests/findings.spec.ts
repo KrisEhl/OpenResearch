@@ -103,6 +103,11 @@ test('the Findings tab shows the research record and flags a stale summary', asy
   await expect(page).toHaveURL(/research\.md/)
 })
 
+test.afterEach(({ orx }) => {
+  const settings = path.join(orx.config, 'settings.json')
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, 'utf8')), requireResearchRecord: false }))
+})
+
 test('a chat cannot launch a run until the project has a clean research record', async ({ page, project, agent, runs, orx }) => {
   const settings = path.join(orx.config, 'settings.json')
   writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, 'utf8')), requireResearchRecord: true }))

@@ -59,6 +59,11 @@ pub fn validate_compute_default(backend: &str, flavor: Option<&str>) -> Result<(
 }
 
 pub const RUN_ID_ENV: &str = "ORX_RUN_ID";
+pub const CHECKPOINT_DIR_ENV: &str = "ORX_CHECKPOINT_DIR";
+
+pub fn remote_checkpoint_dir(engine_root: &str, name: &str) -> String {
+    format!("{engine_root}/../checkpoints/{name}")
+}
 
 static LABELS: std::sync::LazyLock<HashMap<String, String>> = std::sync::LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../ui/messages/en.json"))
@@ -729,9 +734,12 @@ pub fn validate_run_args(spec: &RunSpec) -> Result<()> {
     if spec.host.is_some() && !matches!(spec.backend.as_deref(), Some("ssh") | Some("slurm")) {
         return Err(anyhow!("--host only applies with --backend ssh or slurm."));
     }
-    if (spec.cpus.is_some() || spec.mem.is_some()) && spec.backend.as_deref() != Some("slurm") {
+    let placed_by_orx = matches!(spec.backend.as_deref(), None | Some("local" | "ssh"));
+    if (spec.mem.is_some() || (spec.cpus.is_some() && !placed_by_orx))
+        && spec.backend.as_deref() != Some("slurm")
+    {
         return Err(anyhow!(
-            "--cpus/--mem only apply with --backend slurm. Size other backends with --flavor."
+            "--mem only applies with --backend slurm, and --cpus with slurm, ssh or local. Size other backends with --flavor."
         ));
     }
     if let Some(partition) = &spec.partition {

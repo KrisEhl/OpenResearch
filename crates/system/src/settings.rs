@@ -52,6 +52,8 @@ pub struct Settings {
     pub require_learned_since: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub require_research_record: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queue_runs: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub matched_remotes: Vec<String>,
     /// Raw, so a channel added by a newer orx reads as this build's channel
@@ -189,7 +191,7 @@ impl Settings {
     }
 }
 
-fn settings_path() -> PathBuf {
+pub fn settings_path() -> PathBuf {
     crate::config::config_dir().join("settings.json")
 }
 

@@ -1,4 +1,8 @@
+mod durable;
 pub mod engine;
+pub mod queue;
+pub mod record;
+pub mod standby;
 pub mod usage;
 
 use std::collections::{HashMap, HashSet};
@@ -35,12 +39,25 @@ type Launch = dyn Fn(LocalExperiment, ExpRunArgs) -> BoxFuture<'static, Launched
 type EmitSession = dyn Fn(Option<StoredChatSession>) -> BoxFuture<'static, ()> + Send + Sync;
 type ResumeChats = dyn Fn(Vec<String>) -> BoxFuture<'static, ()> + Send + Sync;
 
+type QueueShare = dyn Fn(&str) -> Result<Option<queue::Share>> + Send + Sync;
+type QueueDirects = dyn Fn(&str, &str) -> Result<bool> + Send + Sync;
+type QueueTell = dyn Fn(String, i64, String) -> BoxFuture<'static, ()> + Send + Sync;
+type QueueMachine = dyn Fn(&str, &ExpRunArgs) -> Result<Option<String>> + Send + Sync;
+
+pub struct QueueWiring {
+    pub share: Box<QueueShare>,
+    pub directs: Box<QueueDirects>,
+    pub tell: Box<QueueTell>,
+    pub machine: Box<QueueMachine>,
+}
+
 pub struct Wiring {
     launch: Box<Launch>,
     emit_session: Box<EmitSession>,
     resume_chats: Box<ResumeChats>,
     demo_run_label: fn(&LocalExperiment) -> Option<&'static str>,
     estimate: fn(ExpRunArgs) -> Result<String>,
+    queue: QueueWiring,
 }
 
 impl Wiring {
@@ -50,6 +67,7 @@ impl Wiring {
         resume_chats: Box<ResumeChats>,
         demo_run_label: fn(&LocalExperiment) -> Option<&'static str>,
         estimate: fn(ExpRunArgs) -> Result<String>,
+        queue: QueueWiring,
     ) -> Self {
         Self {
             launch,
@@ -57,6 +75,7 @@ impl Wiring {
             resume_chats,
             demo_run_label,
             estimate,
+            queue,
         }
     }
 }
@@ -91,6 +110,9 @@ pub struct Runs {
     store: Mutex<Store>,
     leases: system::lease::Leases,
     pub(crate) owners: store::Owners,
+    pub(crate) queue_wake: tokio::sync::Notify,
+    pub(crate) queue_pass: tokio::sync::Mutex<()>,
+    pub(crate) standby: standby::State,
 }
 
 impl Runs {
@@ -116,6 +138,9 @@ impl Runs {
             store,
             leases,
             owners,
+            queue_wake: tokio::sync::Notify::new(),
+            queue_pass: tokio::sync::Mutex::new(()),
+            standby: standby::State::default(),
         }))
     }
 

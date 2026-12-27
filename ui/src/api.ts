@@ -72,6 +72,7 @@ import type {
   ComputeTarget,
   ComputeTargetId,
   ComputeUsage,
+  QueueItem,
   ConnectionView,
   GpuUsage,
   Harness,
@@ -142,6 +143,7 @@ export type {
   ComputeSettings,
   ComputeTargetId,
   ComputeUsage,
+  QueueItem,
   GpuUsage,
   Harness,
   HarnessId,
@@ -2036,6 +2038,9 @@ export function createApi(
     }
   };
 
+  const startChatFresh = (sessionId: string, prepare: boolean) =>
+    call("chats.fresh", { id: sessionId }, { prepare });
+
   const compactChatSession = (sessionId: string) =>
     call("chats.compact", { id: sessionId }, null) as Promise<{ message: ChatMessage }>;
 
@@ -2194,6 +2199,21 @@ export function createApi(
 
   const getSystemMetrics = (signal?: AbortSignal) =>
     call("system.metrics", null, null, signal);
+
+  const getQueue = (signal?: AbortSignal) =>
+    call("queue.get", null, null, signal);
+
+  const changeQueue = (body: Commands["queue.change"]["input"]) =>
+    call("queue.change", null, body);
+
+  const changeMachine = (body: Commands["machines.change"]["input"]) =>
+    call("machines.change", null, body);
+
+  const getStandbys = (signal?: AbortSignal) =>
+    call("standbys.get", null, null, signal);
+
+  const changeStandbys = (body: Commands["standbys.change"]["input"]) =>
+    call("standbys.change", null, body);
 
   const getComputeUsage = (signal?: AbortSignal, backend?: string) =>
     request("compute.usage", null, { backend }, { signal })
@@ -2484,6 +2504,12 @@ export function createApi(
     answerSwarmQuestion,
     getSystemMetrics,
     getComputeUsage,
+    startChatFresh,
+    getQueue,
+    changeQueue,
+    changeMachine,
+    getStandbys,
+    changeStandbys,
   };
 }
 

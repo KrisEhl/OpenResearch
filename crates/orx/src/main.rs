@@ -144,6 +144,13 @@ enum Command {
     /// chat; or check the project's research record, `research.md` in the artifacts directory.
     Research(ResearchArgs),
 
+    /// Show the runs waiting to start and what each waits for, or change a waiting run. A run
+    /// asked for with `orx exp run` waits here when its machine or swarm is full, and starts by
+    /// itself.
+    Queue(QueueArgs),
+    /// Keep a copy of the store and the data folder on another machine or disk, so the home can be rebuilt there.
+    Standby(StandbyArgs),
+
     /// Internal: the Claude plan-mode `PreToolUse` hook body. Reads the hook
     /// payload on stdin and prints an allow decision for read-only `orx`
     /// inspection; not a user command.
@@ -997,6 +1004,77 @@ pub struct FeedbackArgs {
 }
 
 #[derive(Args, Debug)]
+pub struct StandbyArgs {
+    #[command(subcommand)]
+    pub command: Option<StandbyCommand>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum StandbyCommand {
+    /// Show each standby, the age of its copy and the last error.
+    List,
+    /// Start copying to an ssh machine or a folder. Agent sign-ins and keys are never copied.
+    Add {
+        /// An ssh machine as `ssh:<name>`, or a folder with its full path.
+        target: String,
+    },
+    /// Stop copying to a standby. The copy already there is left in place.
+    Remove {
+        /// The standby's number from `orx standby`.
+        id: i64,
+    },
+    /// Copy to every standby now instead of waiting for the next 10 minutes.
+    Copy,
+}
+
+#[derive(Args, Debug)]
+pub struct QueueArgs {
+    #[command(subcommand)]
+    pub command: Option<QueueCommand>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum QueueCommand {
+    /// Show machines, waiting runs in the order they will start, and the last day's runs.
+    List,
+    /// Drop a waiting or held run from the queue.
+    Cancel {
+        /// The queued run, such as Q12.
+        id: String,
+    },
+    /// Keep a waiting run from starting until it is released.
+    Hold {
+        /// The queued run, such as Q12.
+        id: String,
+    },
+    /// Let a held run wait for its turn again.
+    Release {
+        /// The queued run, such as Q12.
+        id: String,
+    },
+    /// Move a run to the front of the queue.
+    First {
+        /// The queued run, such as Q12.
+        id: String,
+    },
+    /// Set a waiting run's priority.
+    Priority {
+        /// The queued run, such as Q12.
+        id: String,
+        /// low, normal or high.
+        level: String,
+    },
+    /// Start a run again whose machine was lost or is held. Only the user can; agents are refused.
+    Restart {
+        /// The run's queue label, such as Q12.
+        id: String,
+        /// The machine to restart on: `local` or `ssh:<host>`. Default: the same machine.
+        #[arg(long)]
+        on: Option<String>,
+    },
+}
+
+#[derive(Args, Debug)]
 pub struct ResearchArgs {
     #[command(subcommand)]
     pub command: ResearchCommand,
@@ -1650,6 +1728,8 @@ fn command_name(command: &Command) -> &'static str {
         Command::Telemetry(_) => "telemetry",
         Command::Feedback(_) => "feedback",
         Command::Research(_) => "research",
+        Command::Queue(_) => "queue",
+        Command::Standby(_) => "standby",
         Command::PlanGate => "plan-gate",
         Command::InvocationGate => "invocation-gate",
         Command::Mcp => "mcp",
@@ -1733,6 +1813,8 @@ async fn dispatch(command: Command) -> system::error::Result<()> {
         Command::Telemetry(args) => commands::telemetry::run(args).await,
         Command::Feedback(args) => commands::feedback::run(args).await,
         Command::Research(args) => commands::research::run(args).await,
+        Command::Queue(args) => commands::queue::run(args).await,
+        Command::Standby(args) => commands::standby::run(args).await,
         Command::PlanGate => commands::plan_gate::run().await,
         Command::InvocationGate => unreachable!("handled before dispatch"),
         Command::Mcp => commands::mcp::run().await,

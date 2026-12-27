@@ -63,6 +63,21 @@ fn stored_run_context(
         }
         env.push((EXPERIMENT_ENV.to_string(), experiment.slug));
     }
+    if let Some(entry) = RunsDb(&store).queue_starting_for_experiment(&run.experiment_id)? {
+        env.push(("ORX_CPUS".to_string(), entry.needs_cpus.to_string()));
+        env.push(("ORX_ATTEMPT".to_string(), entry.attempt.to_string()));
+        let checkpoints = entry.checkpoint_dir();
+        std::fs::create_dir_all(&checkpoints)?;
+        env.push((
+            compute::CHECKPOINT_DIR_ENV.to_string(),
+            checkpoints.to_string_lossy().into_owned(),
+        ));
+        if entry.needs_gpus > 0 {
+            if let Some(devices) = entry.gpu_devices.filter(|list| !list.is_empty()) {
+                env.push(("CUDA_VISIBLE_DEVICES".to_string(), devices));
+            }
+        }
+    }
     if let Some(commit) = run.commit_sha.as_ref().filter(|sha| !sha.is_empty()) {
         env.push((COMMIT_ENV.to_string(), commit.clone()));
     }

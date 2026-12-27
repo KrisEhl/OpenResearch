@@ -251,7 +251,7 @@ impl Runtime {
             .clone())
     }
 
-    fn key(&self, run: &StoredRun) -> Result<Key> {
+    pub(crate) fn key(&self, run: &StoredRun) -> Result<Key> {
         if let Some(handle) = handle_of(run) {
             return Key::of_handle(&handle);
         }
@@ -1385,7 +1385,17 @@ impl Runtime {
         }
     }
 
-    fn host_key(host: &str, slurm: bool) -> Result<Key> {
+    pub(crate) fn host_status(&self, alias: &str) -> Result<Option<Status>> {
+        let Key::Ssh { root, .. } = Self::host_key(alias, false)? else {
+            return Ok(None);
+        };
+        Ok(lock(&self.conns)
+            .get(&(alias.to_string(), root))
+            .and_then(|cell| cell.get().cloned())
+            .map(|conn| conn.state().borrow().status.clone()))
+    }
+
+    pub(crate) fn host_key(host: &str, slurm: bool) -> Result<Key> {
         Ok(if slurm {
             let settings = compute::jobs::slurm::load_settings()?.unwrap_or_default();
             Key::Slurm {

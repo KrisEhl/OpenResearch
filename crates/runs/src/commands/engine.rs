@@ -186,18 +186,35 @@ pub struct LaunchedRun {
     pub demo_run_label: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct QueuedRun {
+    pub label: String,
+    pub position: usize,
+    pub reason: String,
+}
+
+#[derive(Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestedRun {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started: Option<LaunchedRun>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued: Option<QueuedRun>,
+}
+
 impl Command for CreateRun {
-    const NAME: &'static str = "runs.create";
+    const NAME: &'static str = "runs.request";
     const METHOD: Option<Method> = Some(Method::POST);
-    const PATH: &'static str = "/api/runs";
+    const PATH: &'static str = "/api/runs/request";
     const AGENT: Agent = Agent::CLI;
     type Path = ();
     type Input = ExpRunArgs;
-    type Output = LaunchedRun;
+    type Output = RequestedRun;
     type Error = ApiError;
     type Cx = Cx;
 
-    async fn handle(cx: Cx, (): (), mut args: ExpRunArgs) -> ApiResult<LaunchedRun> {
+    async fn handle(cx: Cx, (): (), mut args: ExpRunArgs) -> ApiResult<RequestedRun> {
         let chat = cx.chat?;
         let api = cx.runs.clone();
         let experiment = crate::resolve::resolve_experiment(&api.store(), &args.exp_id)?;
@@ -207,7 +224,8 @@ impl Command for CreateRun {
             if settings.require_research_record == Some(true) {
                 let project = projects::get_local_project(&api.store(), &experiment.project_id)?
                     .ok_or_else(|| not_found("project"))?;
-                if let Some(refusal) = projects::research::refusal(&project)? {
+                let research = super::record::read(&api.store(), &project)?;
+                if let Some(refusal) = projects::research::refusal(&project, research.as_ref()) {
                     return Err(ApiError(StatusCode::CONFLICT, refusal));
                 }
             }
@@ -229,9 +247,31 @@ impl Command for CreateRun {
             }
         }
         args.chat_session_id = chat;
-        let (id, backend, warnings) = (cx.wiring.launch)(experiment.clone(), args)
+        let (id, backend, warnings) = match api
+            .ask(&cx.wiring, &experiment, args)
             .await
-            .map_err(refused)?;
+            .map_err(refused)?
+        {
+            super::queue::Asked::Started {
+                run_id,
+                backend,
+                warnings,
+            } => (run_id, backend, warnings),
+            super::queue::Asked::Waiting {
+                label,
+                reason,
+                position,
+            } => {
+                return Ok(RequestedRun {
+                    started: None,
+                    queued: Some(QueuedRun {
+                        label,
+                        position,
+                        reason,
+                    }),
+                })
+            }
+        };
         let run = api.run(&id).and_then(|run| api.api_run(&api.store(), &run)).map_err(|error| {
             ApiError(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -241,11 +281,14 @@ impl Command for CreateRun {
                 ),
             )
         })?;
-        Ok(LaunchedRun {
-            run,
-            backend,
-            warnings,
-            demo_run_label: (cx.wiring.demo_run_label)(&experiment).map(str::to_owned),
+        Ok(RequestedRun {
+            started: Some(LaunchedRun {
+                run,
+                backend,
+                warnings,
+                demo_run_label: (cx.wiring.demo_run_label)(&experiment).map(str::to_owned),
+            }),
+            queued: None,
         })
     }
 }

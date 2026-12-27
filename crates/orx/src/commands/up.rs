@@ -598,6 +598,14 @@ pub async fn run(args: UpArgs) -> Result<()> {
         runs.events(),
     ));
     runs.start();
+    let queue_wiring = Arc::new(command::runs_wiring(
+        state.chat.clone(),
+        state.turns.clone(),
+        state.runs.clone(),
+    ));
+    tokio::spawn(runs.clone().run_queue(queue_wiring.clone()));
+    tokio::spawn(runs.clone().run_tending(queue_wiring));
+    tokio::spawn(runs.clone().run_standby());
     tokio::spawn(reclaim_orphaned_run_artifacts(
         state.lifecycle.leases.clone(),
         state.lifecycle.data_dir_move_in_progress.clone(),

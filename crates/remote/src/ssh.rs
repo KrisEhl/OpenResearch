@@ -665,3 +665,110 @@ pub async fn preflight(target: &SshTarget) -> SshPreflight {
         },
     }
 }
+
+pub enum Copy<'a> {
+    Home {
+        remote: &'a str,
+        local: &'a std::path::Path,
+    },
+    Away {
+        local: &'a std::path::Path,
+        remote: &'a str,
+    },
+}
+
+pub async fn copy_dir(target: &SshTarget, copy: Copy<'_>) -> Result<()> {
+    let shell = std::iter::once("ssh".to_string())
+        .chain(ssh_opts(target, true))
+        .map(|part| system::process::sh_quote(&part))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let far = |path: &str| {
+        format!(
+            "{}:{}/",
+            target.dest,
+            path.strip_prefix("~/")
+                .unwrap_or(path)
+                .trim_end_matches('/')
+        )
+    };
+    let near = |path: &std::path::Path| format!("{}/", path.display());
+    let (from, to) = match copy {
+        Copy::Home { remote, local } => {
+            std::fs::create_dir_all(local)?;
+            (far(remote), near(local))
+        }
+        Copy::Away { local, remote } => {
+            ssh_run(target, &format!("mkdir -p {}", remote_path(remote)), None).await?;
+            (near(local), far(remote))
+        }
+    };
+    rsync(vec!["-e".into(), shell, from, to], &target.dest).await
+}
+
+async fn rsync(args: Vec<String>, far: &str) -> Result<()> {
+    let output = system::process::tokio_command("rsync")
+        .args(["-a", "--delete", "--timeout=120"])
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .await
+        .map_err(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => {
+                system::error::anyhow!("rsync is not installed on this computer")
+            }
+            _ => system::error::anyhow!("could not run rsync: {error}"),
+        })?;
+    if output.status.success() || output.status.code() == Some(24) {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&output.stderr);
+    let said = said
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("rsync failed without a message");
+    if said.contains("rsync: command not found") || said.contains("rsync: not found") {
+        system::error::bail!("rsync is not installed on {far}");
+    }
+    system::error::bail!("{said}")
+}
+
+pub async fn push_dir(
+    target: Option<&SshTarget>,
+    local: &std::path::Path,
+    to: &str,
+    rules: &[String],
+) -> Result<()> {
+    let from = format!("{}/", local.display());
+    let mut args: Vec<String> = rules.to_vec();
+    match target {
+        Some(target) => {
+            ssh_run(target, &format!("mkdir -p {}", remote_path(to)), None).await?;
+            let shell = std::iter::once("ssh".to_string())
+                .chain(ssh_opts(target, true))
+                .map(|part| system::process::sh_quote(&part))
+                .collect::<Vec<_>>()
+                .join(" ");
+            args.extend(["-e".into(), shell, from]);
+            args.push(format!(
+                "{}:{}/",
+                target.dest,
+                to.strip_prefix("~/").unwrap_or(to).trim_end_matches('/')
+            ));
+            rsync(args, &target.dest).await
+        }
+        None => {
+            std::fs::create_dir_all(to)?;
+            args.extend([from, format!("{}/", to.trim_end_matches('/'))]);
+            rsync(args, "this computer").await
+        }
+    }
+}
+
+pub fn remote_path(path: &str) -> String {
+    match path.strip_prefix("~/") {
+        Some(rest) => format!("~/{}", system::process::sh_quote(rest)),
+        None => system::process::sh_quote(path),
+    }
+}

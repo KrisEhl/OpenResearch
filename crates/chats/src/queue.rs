@@ -110,6 +110,8 @@ pub struct QueuedMessage {
     pub next_retry_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<account::StoredAgentSelection>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fresh: bool,
 }
 
 pub fn legacy_opening_message(
@@ -151,6 +153,7 @@ pub fn legacy_opening_message(
         dispatch_error: None,
         next_retry_at: None,
         agent: None,
+        fresh: false,
     };
     Ok(crate::db::StoredQueuedChatMessage {
         id: id.clone(),
@@ -1064,7 +1067,7 @@ impl Chats {
         }
         self.emit_queued(session_id);
         let switched = match item.agent.clone() {
-            Some(agent) => self.take_over_agent(session_id, agent).await,
+            Some(agent) => self.take_over_agent(session_id, agent, item.fresh).await,
             None => Ok(()),
         };
         if let Err(error) = &switched {
@@ -1308,6 +1311,7 @@ impl Chats {
             dispatch_error: None,
             next_retry_at: None,
             agent: None,
+            fresh: false,
         };
         let payload_json = serde_json::to_value(&queued)?;
         ChatsDb(store).insert_queued_chat_message(&StoredQueuedChatMessage {

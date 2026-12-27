@@ -25,9 +25,39 @@ pub struct Research {
     pub assumptions: Vec<ResearchAssumption>,
     pub findings: Vec<ResearchFinding>,
     pub next: Vec<String>,
+    pub duties: Vec<ResearchDuty>,
+    pub decisions: Vec<ResearchDecision>,
+    pub unused: Vec<ResearchUnused>,
     pub sources: Vec<ResearchSource>,
     pub searches: Vec<ResearchSearch>,
     pub problems: Vec<ResearchProblem>,
+    pub notes: Vec<ResearchProblem>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ResearchDuty {
+    pub id: String,
+    pub text: String,
+    pub owner: String,
+    pub until: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ResearchDecision {
+    pub id: String,
+    pub text: String,
+    pub why: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ResearchUnused {
+    pub run: String,
+    pub why: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, schemars::JsonSchema)]
@@ -115,10 +145,10 @@ pub fn read(project: &LocalProject) -> Result<Option<Research>> {
     }
 }
 
-pub fn refusal(project: &LocalProject) -> Result<Option<String>> {
+pub fn refusal(project: &LocalProject, research: Option<&Research>) -> Option<String> {
     let path = path(project);
     let fix = "The `orx-research-record` skill has the format. Confirm with `orx research check`, then launch again.";
-    Ok(match read(project)? {
+    match research {
         None => Some(format!(
             "Run not started. This project has no research record, so the user cannot see where the research stands. Write it at {}. {fix}",
             path.display()
@@ -134,7 +164,7 @@ pub fn refusal(project: &LocalProject) -> Result<Option<String>> {
                 .collect::<Vec<_>>()
                 .join("\n")
         )),
-    })
+    }
 }
 
 struct Item {
@@ -162,6 +192,8 @@ fn field(line: &str) -> Option<(String, String)> {
         "found by",
         "measured",
         "figure",
+        "owner",
+        "until",
     ];
     known
         .contains(&key.as_str())
@@ -201,7 +233,7 @@ fn ids(list: &str) -> Vec<String> {
 
 fn is_id(token: &str) -> bool {
     let mut chars = token.chars();
-    matches!(chars.next(), Some('A' | 'F' | 'S' | 'Q'))
+    matches!(chars.next(), Some('A' | 'F' | 'S' | 'Q' | 'D' | 'T'))
         && chars.clone().next().is_some()
         && chars.all(|c| c.is_ascii_digit())
 }
@@ -425,6 +457,53 @@ pub fn parse(text: &str) -> Research {
     if let Some(lines) = section("next") {
         research.next = bullets(lines);
     }
+    for item in section("duties").map(items).unwrap_or_default() {
+        if item.fields.get("owner").is_none_or(String::is_empty) {
+            problem(
+                &item.id,
+                "Add a line `Owner: …` naming who keeps this up: the director or a member's name."
+                    .into(),
+            );
+        }
+        research.duties.push(ResearchDuty {
+            owner: item.fields.get("owner").cloned().unwrap_or_default(),
+            until: item.fields.get("until").cloned().unwrap_or_default(),
+            id: item.id,
+            text: item.text,
+        });
+    }
+    for item in section("decisions").map(items).unwrap_or_default() {
+        if item.fields.get("why").is_none_or(String::is_empty) {
+            problem(&item.id, "Add a line `Why: …` with the reason.".into());
+        }
+        research.decisions.push(ResearchDecision {
+            why: item.fields.get("why").cloned().unwrap_or_default(),
+            replaces: item
+                .fields
+                .get("replaces")
+                .map(|value| value.chars().take_while(|c| c.is_alphanumeric()).collect()),
+            id: item.id,
+            text: item.text,
+        });
+    }
+    if let Some(lines) = section("runs not used") {
+        for line in bullets(lines) {
+            let (run, why) = line.split_once(" — ").unwrap_or((&line, ""));
+            if why.trim().is_empty() {
+                problem(
+                    "## Runs not used",
+                    format!(
+                        "Say why after the run: `- {} — why no finding rests on it`.",
+                        run.trim()
+                    ),
+                );
+            }
+            research.unused.push(ResearchUnused {
+                run: run.trim().trim_start_matches("run ").to_string(),
+                why: why.trim().to_string(),
+            });
+        }
+    }
     for item in section("sources").map(items).unwrap_or_default() {
         let read = item.fields.get("read").cloned().unwrap_or_default();
         let depth = read.to_lowercase();
@@ -463,10 +542,12 @@ pub fn parse(text: &str) -> Research {
         .map(|item| &item.id)
         .chain(research.assumptions.iter().map(|item| &item.id))
         .chain(research.findings.iter().map(|item| &item.id))
-        .chain(research.sources.iter().map(|item| &item.id));
+        .chain(research.sources.iter().map(|item| &item.id))
+        .chain(research.duties.iter().map(|item| &item.id))
+        .chain(research.decisions.iter().map(|item| &item.id));
     for id in all {
         if !is_id(id) {
-            problem("### heading", format!("\"{id}\" is not an id. Start each item with `### F1: …`, `### A1: …`, `### S1: …` or `### Q1: …`."));
+            problem("### heading", format!("\"{id}\" is not an id. Start each item with `### F1: …`, `### A1: …`, `### S1: …`, `### Q1: …`, `### T1: …` for a duty or `### D1: …` for a decision."));
         } else if !known.insert(id.clone()) {
             problem(
                 id,

@@ -293,6 +293,19 @@ impl RunsDb<'_> {
         Ok(rows)
     }
 
+    pub fn list_unfinished_runs(self) -> Result<Vec<StoredRun>> {
+        use schema::runs;
+        let rows = runs::table
+            .filter(runs::status.eq_any(["submitting", "starting", "running"]))
+            .order(runs::created_at.desc())
+            .select(RunRow::as_select())
+            .load::<RunRow>(&mut *self.conn())?
+            .into_iter()
+            .map(StoredRun::from)
+            .collect();
+        Ok(rows)
+    }
+
     pub fn list_runs_by_project(self, project_id: &str) -> Result<Vec<StoredRun>> {
         use schema::runs;
         let rows = runs::table

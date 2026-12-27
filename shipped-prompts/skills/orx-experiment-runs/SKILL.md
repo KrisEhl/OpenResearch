@@ -33,6 +33,7 @@ stop rules take effect on the next run.
 Read a reference with `orx skill experiment-runs/<name>`.
 
 - `progress` covers Python, shell, multiple processes and checkpoints.
+- `resumable` covers saving progress so a run survives losing its machine.
 - `patterns` extracts measurements from existing log lines.
 - `view` covers charts and comparisons.
 - `review` briefs a fresh reviewer of your progress.

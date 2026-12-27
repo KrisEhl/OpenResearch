@@ -208,7 +208,7 @@ export function QueryEvents() {
       if (inputSummaryChanged(event, promptStates)) refreshSidebar();
       else if (event.type === "busy" && !streamsSidebarRows(queryClient, scope)) invalidateFamilies(["listSidebarChatSessions"], scope);
       if (event.type === "background") invalidateFamilies(chatLists(), scope);
-      if (event.type === "runsChanged") invalidateFamilies(["listChatShownRuns"], scope);
+      if (event.type === "runsChanged") invalidateFamilies(["listChatShownRuns", "runQueue"], scope);
       if (event.type === "branch" || event.type === "sessionDeleted" || event.type === "busy" && !event.busy) invalidateFamilies(["chatSearch"], scope);
       if (event.type === "session") markLiveUpdate(queryClient, listChatSessionsQuery(event.session.projectId).queryKey, event.session.id);
       else if (event.type === "busy" || event.type === "usage") markLiveUpdate(queryClient, [...scope, "listChatSessions"], event.sessionId);

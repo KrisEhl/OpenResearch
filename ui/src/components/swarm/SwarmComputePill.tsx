@@ -2,7 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useMemo, useState } from "react";
 import type { ComputeUsage, GpuUsage, MachineUsage, SwarmMember, SwarmShownRun, UsageMachine } from "../../api";
-import { autoDir, fmtBytes, ltr } from "../../i18n";
+import { autoDir, fmtBytes, fmtNumber, ltr } from "../../i18n";
 import { m } from "../../paraglide/messages.js";
 import { useWorkspace } from "../../workspace";
 import { WorkspaceDomContext } from "../../WorkspaceDom";
@@ -10,6 +10,8 @@ import { BackendLogo, backendName } from "../BackendLogos";
 import { Button, Tooltip } from "../ui";
 import { cn } from "../ui/cn";
 import { backendFamily } from "../machines/usage";
+import { machineLabel } from "../machines/RunMachines";
+import { QueuedRunRows, useRunQueue, waitingIn } from "../run/QueuedRuns";
 import { AgentShapeMark } from "./AgentShapeMark";
 import { asAgentShape, memberToneClasses } from "./swarmConfig";
 
@@ -272,7 +274,10 @@ export function SwarmComputePill({
     staleTime: 3_000,
   });
 
-  const { total, holders, owners } = useMemo(() => {
+  const queueQuery = useRunQueue();
+  const names = useMemo(() => new Map(members.map((member) => [member.sessionId, member.name])), [members]);
+
+  const { total, holders, owners, waitingRuns } = useMemo(() => {
     const empty = (): Hold => ({ running: 0, starting: 0, queued: 0 });
     const sum = empty();
     const bySession = new Map<string, Hold>();
@@ -285,6 +290,14 @@ export function SwarmComputePill({
       bySession.set(item.sessionId, own);
     }
     const membersBySession = new Map(members.map((member) => [member.sessionId, member]));
+    const waitingRuns = waitingIn(queueQuery.data, new Set(membersBySession.keys()));
+    for (const entry of waitingRuns) {
+      const session = entry.chatSessionId ?? "";
+      sum.queued += 1;
+      const own = bySession.get(session) ?? empty();
+      own.queued += 1;
+      bySession.set(session, own);
+    }
     const rows = members
       .flatMap((member) => {
         const hold = bySession.get(member.sessionId);
@@ -295,8 +308,9 @@ export function SwarmComputePill({
       total: sum,
       holders: rows,
       owners: new Map(runs.map((item) => [item.run.id, membersBySession.get(item.sessionId) ?? null])),
+      waitingRuns,
     };
-  }, [runs, members]);
+  }, [runs, members, queueQuery.data]);
 
   const gpusOf = useMemo(() => {
     const byMember = new Map<string, { cell: Cell; machine: string }[]>();
@@ -308,6 +322,9 @@ export function SwarmComputePill({
     }
     return byMember;
   }, [gpuQuery.data, owners]);
+
+  const machines = (queueQuery.data?.machines ?? []).filter((machine) =>
+    (machine.runs.length > 0 || machine.waiting > 0) && (machine.dedicatedCpus ?? machine.cpus) !== null);
 
   if (!limit && total.running + total.starting + total.queued === 0) return null;
 
@@ -364,6 +381,28 @@ export function SwarmComputePill({
                   {waiting}
                 </span>
               )}
+
+              {machines.length > 0 && (
+                <ul role="list" className="m-0 flex list-none flex-col p-0 text-xs text-subtext">
+                  {machines.map((machine) => (
+                    <li key={machine.id} className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 truncate">{machineLabel(machine)}</span>
+                      <span className="shrink-0 tabular-nums">
+                        {m.swarm_compute_cores({
+                          used: ltr(fmtNumber(machine.usedCpus)),
+                          total: ltr(fmtNumber(machine.dedicatedCpus ?? machine.cpus ?? 0)),
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {queueQuery.isError && (
+                <p role="alert" className="m-0 text-xs text-accent-red">{m.run_queue_failed({ error: queueQuery.error.message })}</p>
+              )}
+
+              {waitingRuns.length > 0 && <QueuedRunRows entries={waitingRuns} owners={names} />}
             </div>
 
             {gpuQuery.isPending || gpuQuery.data?.pending ? (

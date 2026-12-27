@@ -219,7 +219,7 @@ export function FindingsTab({ projectId, onOpenFile, onAnswer }: { projectId: st
         </section>
       )}
 
-      {(current.length > 0 || past.length > 0 || research.next.length > 0) && (
+      {(current.length > 0 || past.length > 0 || research.next.length > 0 || research.duties.length > 0 || research.decisions.length > 0 || research.notes.length > 0) && (
         <section className={BOX}>
           {current.length > 0 && (
             <Fold title={m.findings_current({ count: current.length })}>
@@ -234,6 +234,38 @@ export function FindingsTab({ projectId, onOpenFile, onAnswer }: { projectId: st
           {research.next.length > 0 && (
             <Fold title={m.findings_next({ count: research.next.length })}>
               <ul className="m-0 flex flex-col gap-1 ps-4">{research.next.map((step, at) => <li key={at} dir="auto">{step}</li>)}</ul>
+            </Fold>
+          )}
+          {research.duties.length > 0 && (
+            <Fold title={m.findings_duties({ count: research.duties.length })}>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {research.duties.map((duty) => (
+                  <li key={duty.id} dir="auto">
+                    <span className="text-text">{duty.text}</span>
+                    {duty.owner && ` · ${m.findings_owner({ owner: duty.owner })}`}
+                    {duty.until && ` · ${m.findings_until({ until: duty.until })}`}
+                  </li>
+                ))}
+              </ul>
+            </Fold>
+          )}
+          {research.decisions.length > 0 && (
+            <Fold title={m.findings_decisions({ count: research.decisions.length })}>
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                {research.decisions.map((decision) => (
+                  <li key={decision.id} dir="auto">
+                    <span className="text-text">{decision.text}</span>
+                    {decision.why && <> <span>{m.findings_why()}</span> {decision.why}</>}
+                  </li>
+                ))}
+              </ul>
+            </Fold>
+          )}
+          {research.notes.length > 0 && (
+            <Fold title={m.findings_notes({ count: research.notes.length })}>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {research.notes.map((note, at) => <li key={at} dir="auto"><span className="text-text">{note.place}</span> {note.message}</li>)}
+              </ul>
             </Fold>
           )}
         </section>

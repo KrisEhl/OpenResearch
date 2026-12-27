@@ -59,6 +59,14 @@ use store::Store;
 use system::clock::Clock;
 use system::error::{anyhow, Result};
 
+pub fn queue_stamp(store: &store::Store) -> Result<(i64, Option<i64>)> {
+    db::RunsDb(store).queue_stamp()
+}
+
+pub fn queue_waiting_for_chats(store: &Store, chats: &[String]) -> Result<i64> {
+    db::RunsDb(store).queue_waiting_for_chats(chats)
+}
+
 pub(crate) struct StoreFence<'a> {
     store: &'a Mutex<Store>,
     run_id: &'a str,

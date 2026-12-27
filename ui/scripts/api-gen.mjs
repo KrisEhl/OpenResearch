@@ -16,6 +16,7 @@ const deprecations = {
     "chats.report.setEnabled",
     "chats.report.setModel",
     "remote.update",
+    "runs.create",
     "settings.uiState.get output.statusForNewChats",
     "settings.uiState.set input.statusForNewChats",
     'events{event="chat.report"}',

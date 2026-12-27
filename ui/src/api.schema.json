@@ -657,6 +657,27 @@
       }
     },
     {
+      "name": "chats.fresh",
+      "method": "POST",
+      "path": "/api/chat/sessions/{id}/fresh",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "$ref": "#/$defs/SessionPath"
+      },
+      "input": {
+        "$ref": "#/$defs/FreshChatReq"
+      },
+      "output": {
+        "$ref": "#/$defs/FreshChatReply"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
       "name": "chats.get",
       "method": "GET",
       "path": "/api/chat/sessions/{id}",
@@ -2525,6 +2546,27 @@
       }
     },
     {
+      "name": "machines.change",
+      "method": "POST",
+      "path": "/api/machines",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "$ref": "#/$defs/MachineChange"
+      },
+      "output": {
+        "$ref": "#/$defs/QueueView"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
       "name": "modelFeed",
       "method": "GET",
       "path": "/api/model-feed",
@@ -3735,6 +3777,48 @@
       }
     },
     {
+      "name": "queue.change",
+      "method": "POST",
+      "path": "/api/queue",
+      "agent": {
+        "tool": null,
+        "cli": true
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "$ref": "#/$defs/QueueChange"
+      },
+      "output": {
+        "$ref": "#/$defs/QueueView"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
+      "name": "queue.get",
+      "method": "GET",
+      "path": "/api/queue",
+      "agent": {
+        "tool": null,
+        "cli": true
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "type": "null"
+      },
+      "output": {
+        "$ref": "#/$defs/QueueView"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
       "name": "remote.addHost",
       "method": "POST",
       "path": "/api/remote/hosts",
@@ -4015,27 +4099,6 @@
       }
     },
     {
-      "name": "runs.create",
-      "method": "POST",
-      "path": "/api/runs",
-      "agent": {
-        "tool": null,
-        "cli": true
-      },
-      "params": {
-        "type": "null"
-      },
-      "input": {
-        "$ref": "#/$defs/ExpRunArgs"
-      },
-      "output": {
-        "$ref": "#/$defs/LaunchedRun"
-      },
-      "error": {
-        "$ref": "#/$defs/ApiError"
-      }
-    },
-    {
       "name": "runs.diff",
       "method": "GET",
       "path": "/api/runs/{id}/diff",
@@ -4198,6 +4261,27 @@
       },
       "output": {
         "$ref": "#/$defs/OkReply"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
+      "name": "runs.request",
+      "method": "POST",
+      "path": "/api/runs/request",
+      "agent": {
+        "tool": null,
+        "cli": true
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "$ref": "#/$defs/ExpRunArgs"
+      },
+      "output": {
+        "$ref": "#/$defs/RequestedRun"
       },
       "error": {
         "$ref": "#/$defs/ApiError"
@@ -5590,6 +5674,48 @@
       }
     },
     {
+      "name": "standbys.change",
+      "method": "POST",
+      "path": "/api/standbys",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "$ref": "#/$defs/StandbyChange"
+      },
+      "output": {
+        "$ref": "#/$defs/StandbysView"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
+      "name": "standbys.get",
+      "method": "GET",
+      "path": "/api/standbys",
+      "agent": {
+        "tool": null,
+        "cli": false
+      },
+      "params": {
+        "type": "null"
+      },
+      "input": {
+        "type": "null"
+      },
+      "output": {
+        "$ref": "#/$defs/StandbysView"
+      },
+      "error": {
+        "$ref": "#/$defs/ApiError"
+      }
+    },
+    {
       "name": "swarms.answerQuestion",
       "method": "POST",
       "path": "/api/swarms/{id}/questions/{question_id}/answer",
@@ -6519,6 +6645,21 @@
       },
       "required": [
         "command"
+      ]
+    },
+    "After": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "ok"
       ]
     },
     "AfterQuit": {
@@ -10477,7 +10618,7 @@
           ],
           "format": "uint32",
           "minimum": 0,
-          "description": "Cores for the job (with `--backend slurm`): `#SBATCH --cpus-per-task=`.\nOmitted falls back to the slurm settings, then the partition default —\nwhich on many clusters is a single core, whatever the GPU request."
+          "description": "Cores the run needs. With `--backend local` or `ssh`, orx starts it only where that many of\nthe machine's cores are free, and passes the number to the run as `ORX_CPUS` (default 1).\nWith `--backend slurm`: `#SBATCH --cpus-per-task=`.\nOmitted falls back to the slurm settings, then the partition default —\nwhich on many clusters is a single core, whatever the GPU request."
         },
         "mem": {
           "type": [
@@ -10532,6 +10673,43 @@
         "force": {
           "type": "boolean",
           "description": "Launch even when another run is already in flight for this experiment.",
+          "default": false
+        },
+        "gpus": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "description": "GPUs the run needs (with `--backend local` or `ssh`; default 0). orx starts it only where\nthat many are free and shows the run just those through `CUDA_VISIBLE_DEVICES`."
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Start only after this run, or queued run like Q12, has ended; repeatable.",
+          "default": []
+        },
+        "afterOk": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Start only after this run, or queued run like Q12, has ended well; repeatable. If it\nfails, this one is put on hold.",
+          "default": []
+        },
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where this run goes in the queue when it has to wait: low, normal or high."
+        },
+        "resumable": {
+          "type": "boolean",
+          "description": "The run saves its progress in `ORX_CHECKPOINT_DIR` and continues from there when it is\nstarted again (with `--backend local` or `ssh`). orx copies that folder home, and when\nthe run's machine is lost, the user can restart the run on another one.",
           "default": false
         },
         "invocationContext": {
@@ -10844,6 +11022,26 @@
       "required": [
         "messageId"
       ]
+    },
+    "FreshChatReply": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    },
+    "FreshChatReq": {
+      "type": "object",
+      "properties": {
+        "prepare": {
+          "type": "boolean",
+          "default": false
+        }
+      }
     },
     "GitIdentity": {
       "type": "object",
@@ -12856,6 +13054,68 @@
         "sent"
       ]
     },
+    "MachineChange": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "dedicatedCpus": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "dedicatedGpus": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "hours": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MachineHours"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "held": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "MachineHours": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "until": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "from",
+        "until"
+      ]
+    },
     "MachineUsage": {
       "type": "object",
       "properties": {
@@ -13018,6 +13278,120 @@
         "memTotalBytes",
         "memPercent",
         "processes"
+      ]
+    },
+    "MachineView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "cpus": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "gpus": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "dedicatedCpus": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "dedicatedGpus": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "usedCpus": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "usedGpus": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "busyGpus": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "onFrom": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "onUntil": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "reach": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "waiting": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "cpus",
+        "gpus",
+        "dedicatedCpus",
+        "dedicatedGpus",
+        "usedCpus",
+        "usedGpus",
+        "busyGpus",
+        "onFrom",
+        "onUntil",
+        "held",
+        "reach",
+        "runs",
+        "waiting"
       ]
     },
     "MainMetric": {
@@ -16140,6 +16514,163 @@
         "sharedProject"
       ]
     },
+    "QueueChange": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "machine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "action"
+      ]
+    },
+    "QueueItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "experimentId": {
+          "type": "string"
+        },
+        "chatSessionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "machine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "needsCpus": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "needsGpus": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "priority": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "state": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resumable": {
+          "type": "boolean"
+        },
+        "attempt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "copiedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "copyError": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "updatedAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "label": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "machineName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/After"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "experimentId",
+        "chatSessionId",
+        "machine",
+        "needsCpus",
+        "needsGpus",
+        "priority",
+        "state",
+        "reason",
+        "runId",
+        "resumable",
+        "attempt",
+        "copiedAt",
+        "copyError",
+        "createdAt",
+        "updatedAt",
+        "label",
+        "experiment",
+        "purpose",
+        "machineName",
+        "after"
+      ]
+    },
     "QueueItemPath": {
       "type": "object",
       "properties": {
@@ -16198,6 +16729,55 @@
       "required": [
         "ok",
         "steered"
+      ]
+    },
+    "QueueView": {
+      "type": "object",
+      "properties": {
+        "open": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueueItem"
+          }
+        },
+        "recent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueueItem"
+          }
+        },
+        "machines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MachineView"
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SchedulerEvent"
+          }
+        },
+        "stuck": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StuckRun"
+          }
+        },
+        "quiet": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuietRun"
+          }
+        }
+      },
+      "required": [
+        "open",
+        "recent",
+        "machines",
+        "events",
+        "stuck",
+        "quiet"
       ]
     },
     "QueuedMessage": {
@@ -16296,6 +16876,50 @@
         "id",
         "text",
         "dispatchState"
+      ]
+    },
+    "QueuedRun": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "position": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "position",
+        "reason"
+      ]
+    },
+    "QuietRun": {
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "chatSessionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "since": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "runId",
+        "chatSessionId",
+        "since"
       ]
     },
     "RayPreflight": {
@@ -16650,6 +17274,31 @@
         "invalid"
       ]
     },
+    "RequestedRun": {
+      "type": "object",
+      "properties": {
+        "started": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LaunchedRun"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "queued": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QueuedRun"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
     "Research": {
       "type": "object",
       "properties": {
@@ -16705,6 +17354,24 @@
             "type": "string"
           }
         },
+        "duties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchDuty"
+          }
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchDecision"
+          }
+        },
+        "unused": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchUnused"
+          }
+        },
         "sources": {
           "type": "array",
           "items": {
@@ -16722,6 +17389,12 @@
           "items": {
             "$ref": "#/$defs/ResearchProblem"
           }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResearchProblem"
+          }
         }
       },
       "required": [
@@ -16734,9 +17407,13 @@
         "assumptions",
         "findings",
         "next",
+        "duties",
+        "decisions",
+        "unused",
         "sources",
         "searches",
-        "problems"
+        "problems",
+        "notes"
       ]
     },
     "ResearchAssumption": {
@@ -16760,6 +17437,54 @@
         "text",
         "basedOn",
         "ifWrong"
+      ]
+    },
+    "ResearchDecision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "replaces": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "why"
+      ]
+    },
+    "ResearchDuty": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string"
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "owner",
+        "until"
       ]
     },
     "ResearchFinding": {
@@ -16970,6 +17695,21 @@
         "read",
         "took",
         "foundBy"
+      ]
+    },
+    "ResearchUnused": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "run",
+        "why"
       ]
     },
     "ResetCredit": {
@@ -17723,6 +18463,46 @@
       },
       "required": [
         "skill"
+      ]
+    },
+    "SchedulerEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "at": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "entryId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "machine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "at",
+        "entryId",
+        "machine",
+        "kind",
+        "detail"
       ]
     },
     "Scope": {
@@ -20002,6 +20782,92 @@
         "hosts"
       ]
     },
+    "StandbyChange": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "StandbyView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "target": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "copiedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "copyError": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "copyMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "old": {
+          "type": "boolean"
+        },
+        "copying": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "place",
+        "old",
+        "copying"
+      ]
+    },
+    "StandbysView": {
+      "type": "object",
+      "properties": {
+        "standbys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StandbyView"
+          }
+        }
+      },
+      "required": [
+        "standbys"
+      ]
+    },
     "StartResearchRequest": {
       "type": "object",
       "properties": {
@@ -20634,6 +21500,89 @@
         "body",
         "createdAt",
         "updatedAt"
+      ]
+    },
+    "StuckRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "label": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "experiment": {
+          "type": "string"
+        },
+        "chatSessionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "machine": {
+          "type": "string"
+        },
+        "machineName": {
+          "type": "string"
+        },
+        "cause": {
+          "type": "string"
+        },
+        "since": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "resumable": {
+          "type": "boolean"
+        },
+        "attempt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "copiedAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "copyError": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "saved": {
+          "type": "boolean"
+        },
+        "room": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "runId",
+        "experiment",
+        "chatSessionId",
+        "machine",
+        "machineName",
+        "cause",
+        "since",
+        "resumable",
+        "attempt",
+        "copiedAt",
+        "copyError",
+        "saved",
+        "room"
       ]
     },
     "SubagentQuery": {
