@@ -3407,5 +3407,8 @@
   "home_hand_off_title": "Hand off to {machine}?",
   "home_hand_off_body": "orx makes a last copy, then {machine} becomes the home and this computer stops starting runs. Runs on other machines keep going. Wait until no agent is working: a turn still running here is cut off from the new home. Agent sign-ins are not copied, so sign each agent in on {machine}.",
   "home_handing_off": "Handing off…",
-  "chat_moved_home": "Continued on a new home"
+  "chat_moved_home": "Continued on a new home",
+  "run_machines_stop_at_end": "Stop runs at the end",
+  "run_machines_stop_at_end_for": "Stop runs on {machine} when its hours end",
+  "run_stuck_hours": "Stopped when {machine}'s hours ended"
 }

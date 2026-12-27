@@ -87,6 +87,7 @@ type StuckRun = QueueView["stuck"][number];
 function stuckCause(run: StuckRun): string {
   const machine = machineLabel({ id: run.machine, name: run.machineName });
   if (run.cause === "lost") return m.run_stuck_lost({ machine });
+  if (run.cause === "hours") return m.run_stuck_hours({ machine });
   if (run.cause === "held") return m.run_stuck_held({ machine });
   return m.run_stuck_unreachable({ machine, time: ltr(fmtClock(run.since)) });
 }

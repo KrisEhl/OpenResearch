@@ -10,7 +10,7 @@ test.afterEach(async ({ orx }) => {
   const response = await fetch(`${orx.url}/api/machines`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: orx.url },
-    body: JSON.stringify({ id: 'local', dedicatedCpus: null, hours: null, held: false }),
+    body: JSON.stringify({ id: 'local', dedicatedCpus: null, hours: null, held: false, stopAtEnd: false }),
   })
   baseExpect(response.ok).toBe(true)
 })
@@ -272,4 +272,119 @@ test('only the user restarts a run whose machine is held, and it continues from 
   const done = await api<Queue & { stuck: Stuck[] }>('/api/queue')
   expect(done.stuck).toEqual([])
   expect(done.open).toEqual([])
+})
+
+test('a run is stopped when its machine’s hours end, and only the user restarts it', async ({ page, project, agent, runs, orx }, testInfo) => {
+  test.slow()
+  const dir = path.join(orx.root, `queue-stop-${project.id}`)
+  mkdirSync(dir)
+  const settings = path.join(orx.config, 'settings.json')
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, 'utf8')), queueRuns: true }))
+  const api = async <T = unknown>(route: string, body?: object): Promise<T> => {
+    const response = await fetch(`${orx.url}${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json', origin: orx.url },
+      body: body && JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error(`${route}: ${response.status} ${await response.text()}`)
+    return (await response.json()) as T
+  }
+
+  const gate = `queue-stop-${project.id}`
+  const command = [
+    'found=$(cat "$ORX_CHECKPOINT_DIR/step" 2>/dev/null || echo none)',
+    'echo 4 > "$ORX_CHECKPOINT_DIR/step"',
+    'echo "marker attempt=$ORX_ATTEMPT found=$found"',
+    `[ "$ORX_ATTEMPT" != 1 ] || ${runs.script([{ hold: gate }])}`,
+  ].join('; ')
+  agent.script('Start the evening run.', [{ run: [
+    `id=$(orx create-experiment ${project.id} --title 'Evening run' --description 'Does an evening run survive the night?' --run-command '${command}' | sed -n 's/^ *id: *//p')`,
+    `orx exp run "$id" --backend local --resumable > ${dir}/run.out 2>&1`,
+  ].join('\n') }, { say: 'Evening run asked for.' }])
+  agent.script(/was stopped because this computer's hours ended/, [{ say: 'Told that the hours ended.' }])
+  agent.script('marker attempt=1 found=none', [{ say: 'First attempt ended.' }])
+  agent.script('marker attempt=2 found=4', [{ say: 'Second attempt found the checkpoint.' }])
+
+  await project.open(page)
+  await send(page, 'Start the evening run.')
+  await expect(page.getByText('Evening run asked for.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  await runs.reached(gate)
+  const label = (await api<Queue>('/api/queue')).recent.find((entry) => entry.state === 'started')!.label
+
+  const now = new Date()
+  const minute = now.getHours() * 60 + now.getMinutes()
+  const from = (minute + 120) % 1440
+  const until = (minute + 180) % 1440
+  const clock = (value: number) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
+  await api('/api/machines', { id: 'local', hours: { from, until } })
+  expect((await api<{ stuck: Stuck[] }>('/api/queue')).stuck).toEqual([])
+
+  await api('/api/machines', { id: 'local', stopAtEnd: true })
+  await expect
+    .poll(async () => (await api<{ stuck: Stuck[] }>('/api/queue')).stuck, { timeout: 90_000 })
+    .toMatchObject([{ label, cause: 'hours', saved: true, resumable: true, attempt: 1 }])
+  await expect(page.getByText('Told that the hours ended.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('First attempt ended.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  const box = page.locator('[data-run-stuck]')
+  await expect(box.locator(`[data-stuck-run="${label}"]`)).toContainText('hours ended')
+  await page.screenshot({ path: testInfo.outputPath('stopped.png') })
+
+  await api('/api/queue', { id: label, action: 'restart', machine: 'local' })
+  await expect
+    .poll(async () => (await api<Queue>('/api/queue')).open.map((entry) => [entry.label, entry.state, entry.reason]))
+    .toEqual([[label, 'waiting', `this computer is only on from ${clock(from)} to ${clock(until)}`]])
+
+  await api('/api/machines', { id: 'local', hours: null })
+  await expect(page.getByText('Second attempt found the checkpoint.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  const done = await api<Queue & { stuck: Stuck[] }>('/api/queue')
+  expect(done.stuck).toEqual([])
+  expect(done.open).toEqual([])
+})
+
+test('a run asked for with --any-machine starts on another machine when its own cannot take it', async ({ page, project, agent, orx }) => {
+  test.slow()
+  const dir = path.join(orx.root, `queue-any-${project.id}`)
+  mkdirSync(dir)
+  const read = (name: string) => readFileSync(path.join(dir, name), 'utf8').trim()
+  const settings = path.join(orx.config, 'settings.json')
+  writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, 'utf8')), queueRuns: true }))
+  const api = async <T = unknown>(route: string, body?: object): Promise<T> => {
+    const response = await fetch(`${orx.url}${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json', origin: orx.url },
+      body: body && JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error(`${route}: ${response.status} ${await response.text()}`)
+    return (await response.json()) as T
+  }
+  await api('/api/machines', { id: 'local', held: false })
+  await api('/api/machines', { id: 'ssh:farbox', held: true })
+
+  const create = (title: string) =>
+    `orx create-experiment ${project.id} --title '${title}' --description 'Does ${title} help?' --run-command 'echo "marker ${title} ran"' | sed -n 's/^ *id: *//p'`
+  agent.script('Ask for a run on the far box.', [{ run: [
+    `id=$(${create('Pinned')})`,
+    `orx exp run "$id" --backend ssh --host farbox --cpus 1 > ${dir}/pinned.out 2>&1`,
+    `orx queue cancel $(sed -n 's/.*Queued as \\(Q[0-9]*\\).*/\\1/p' ${dir}/pinned.out) > ${dir}/cancel.out 2>&1`,
+  ].join('\n') }, { say: 'Pinned run asked for.' }])
+  agent.script('Ask for a run on any machine.', [{ run: [
+    `id=$(${create('Roaming')})`,
+    `orx exp run "$id" --backend ssh --host farbox --cpus 1 --any-machine > ${dir}/roaming.out 2>&1`,
+  ].join('\n') }, { say: 'Roaming run asked for.' }])
+  agent.script('marker Roaming ran', [{ say: 'Roaming run finished.' }])
+
+  await project.open(page)
+  await send(page, 'Ask for a run on the far box.')
+  await expect(page.getByText('Pinned run asked for.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  expect(read('pinned.out')).toContain('farbox is held')
+  expect((await api<Queue>('/api/queue')).open).toEqual([])
+
+  await send(page, 'Ask for a run on any machine.')
+  await expect(page.getByText('Roaming run asked for.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('Roaming run finished.', { exact: true })).toBeVisible({ timeout: 40_000 })
+  expect(read('roaming.out')).not.toContain('Queued')
+  expect(read('roaming.out')).toContain('farbox cannot take it now, so it starts on this computer')
+  const after = await api<Queue>('/api/queue')
+  expect(after.open).toEqual([])
+  await api('/api/machines', { id: 'ssh:farbox', held: false })
 })

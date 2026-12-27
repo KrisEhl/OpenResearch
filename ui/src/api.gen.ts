@@ -296,7 +296,7 @@ export type ErrorDetail = { error: string; code: FileChangedCode; currentVersion
 
 export type Estimated = { text: string };
 
-export type ExpRunArgs = { experimentId: string; disk?: number | null; provider?: string | null; backend?: string | null; flavor?: string | null; org?: string | null; host?: string | null; container?: string | null; noContainer?: boolean; manifest?: string | null; image?: string | null; timeout?: string | null; cpus?: number | null; mem?: string | null; partition?: string | null; qos?: string | null; nodelist?: string | null; constraint?: string | null; exclude?: string | null; sbatchArgs?: string[]; force?: boolean; gpus?: number | null; after?: string[]; afterOk?: string[]; priority?: string | null; resumable?: boolean; invocationContext?: string | null; agentOrigin?: string | null; codexThreadId?: string | null; callerConfigDir?: string | null; callerPythonOverrides?: Record<string, string>; callerComputeSettings?: Record<string, string | null> | null };
+export type ExpRunArgs = { experimentId: string; disk?: number | null; provider?: string | null; backend?: string | null; flavor?: string | null; org?: string | null; host?: string | null; container?: string | null; noContainer?: boolean; manifest?: string | null; image?: string | null; timeout?: string | null; cpus?: number | null; mem?: string | null; partition?: string | null; qos?: string | null; nodelist?: string | null; constraint?: string | null; exclude?: string | null; sbatchArgs?: string[]; force?: boolean; gpus?: number | null; after?: string[]; afterOk?: string[]; priority?: string | null; resumable?: boolean; anyMachine?: boolean; invocationContext?: string | null; agentOrigin?: string | null; codexThreadId?: string | null; callerConfigDir?: string | null; callerPythonOverrides?: Record<string, string>; callerComputeSettings?: Record<string, string | null> | null };
 
 export type ExperimentDetail = { experiment: LocalExperiment };
 
@@ -476,13 +476,13 @@ export type LookStarted = { lookId: number; state: LookState };
 
 export type LookState = "prepared" | "sent";
 
-export type MachineChange = { id: string; dedicatedCpus?: number | null; dedicatedGpus?: number[] | null; hours?: MachineHours | null; held?: boolean | null };
+export type MachineChange = { id: string; dedicatedCpus?: number | null; dedicatedGpus?: number[] | null; hours?: MachineHours | null; held?: boolean | null; stopAtEnd?: boolean | null };
 
 export type MachineHours = { from: number; until: number };
 
 export type MachineUsage = { sampledAt: number; hostname?: string | null; cpuPercent: number; cpuCores: number; cpuLimit?: number | null; cpuBrand?: string | null; perCoreCpu?: number[] | null; loadAvg?: number[] | null; memUsedBytes: number; memTotalBytes: number; memPercent: number; memCachedBytes?: number | null; memAvailableBytes?: number | null; swapUsedBytes?: number | null; swapTotalBytes?: number | null; diskUsedBytes?: number | null; diskTotalBytes?: number | null; diskReadBytesPerSec?: number | null; diskWriteBytesPerSec?: number | null; processes: ProcessUsage[]; gpus?: GpuUsage[]; gaps?: string[] };
 
-export type MachineView = { id: string; name: string; cpus: number | null; gpus: number | null; dedicatedCpus: number | null; dedicatedGpus: number[] | null; usedCpus: number; usedGpus: number[]; busyGpus: number[]; onFrom: number | null; onUntil: number | null; held: boolean; reach: string | null; runs: string[]; waiting: number };
+export type MachineView = { id: string; name: string; cpus: number | null; gpus: number | null; dedicatedCpus: number | null; dedicatedGpus: number[] | null; usedCpus: number; usedGpus: number[]; busyGpus: number[]; onFrom: number | null; onUntil: number | null; held: boolean; stopAtEnd: boolean; reach: string | null; runs: string[]; waiting: number };
 
 export type MainMetric = { name: string; label: string; better: Better };
 
@@ -722,7 +722,7 @@ export type PublishedProjectOutput = { sharedProject: PublicProject };
 
 export type QueueChange = { id: string; action: string; priority?: string | null; machine?: string | null };
 
-export type QueueItem = { id: number; projectId: string; experimentId: string; chatSessionId: string | null; machine: string | null; needsCpus: number; needsGpus: number; priority: number; state: string; reason: string | null; runId: string | null; resumable: boolean; attempt: number; copiedAt: number | null; copyError: string | null; createdAt: number; updatedAt: number; label: string; experiment: string; purpose: string | null; machineName: string | null; after: After[] };
+export type QueueItem = { id: number; projectId: string; experimentId: string; chatSessionId: string | null; machine: string | null; needsCpus: number; needsGpus: number; priority: number; state: string; reason: string | null; runId: string | null; resumable: boolean; attempt: number; copiedAt: number | null; copyError: string | null; stoppedFor?: string | null; createdAt: number; updatedAt: number; label: string; experiment: string; purpose: string | null; machineName: string | null; after: After[] };
 
 export type QueueItemPath = { id: string; itemId: string };
 

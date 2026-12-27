@@ -3407,5 +3407,8 @@
   "home_hand_off_title": "{machine} üzerine devredilsin mi?",
   "home_hand_off_body": "orx son bir kopya alır, ardından {machine} ana makine olur ve bu bilgisayar çalıştırma başlatmayı bırakır. Diğer makinelerdeki çalıştırmalar sürer. Hiçbir ajan çalışmayana kadar bekleyin: burada süren bir tur yeni ana makineye ulaşmaz. Ajan oturumları kopyalanmaz, bu yüzden her ajan için {machine} üzerinde oturum açın.",
   "home_handing_off": "Devrediliyor…",
-  "chat_moved_home": "Yeni ana makinede sürüyor"
+  "chat_moved_home": "Yeni ana makinede sürüyor",
+  "run_machines_stop_at_end": "Süre bitince çalıştırmaları durdur",
+  "run_machines_stop_at_end_for": "{machine} saatleri bitince üzerindeki çalıştırmaları durdur",
+  "run_stuck_hours": "{machine} saatleri bitince durduruldu"
 }

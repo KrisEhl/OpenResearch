@@ -1,0 +1,2 @@
+ALTER TABLE machines ADD COLUMN stop_at_end BOOLEAN NOT NULL DEFAULT 0;
+ALTER TABLE run_queue ADD COLUMN stopped_for TEXT;

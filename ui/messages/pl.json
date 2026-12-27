@@ -3407,5 +3407,8 @@
   "home_hand_off_title": "Przekazać na {machine}?",
   "home_hand_off_body": "orx robi ostatnią kopię, potem {machine} staje się domem, a ten komputer przestaje uruchamiać przebiegi. Przebiegi na innych maszynach trwają dalej. Poczekaj, aż żaden agent nie będzie pracował: tura trwająca tutaj zostanie odcięta od nowego domu. Logowania agentów nie są kopiowane, więc zaloguj każdego agenta na {machine}.",
   "home_handing_off": "Przekazywanie…",
-  "chat_moved_home": "Kontynuacja na nowym domu"
+  "chat_moved_home": "Kontynuacja na nowym domu",
+  "run_machines_stop_at_end": "Zatrzymaj przebiegi na koniec",
+  "run_machines_stop_at_end_for": "Zatrzymaj przebiegi na {machine}, gdy skończą się jego godziny",
+  "run_stuck_hours": "Zatrzymano, gdy skończyły się godziny {machine}"
 }

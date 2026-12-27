@@ -171,7 +171,21 @@ export function RunMachinesSection() {
     {
       id: "hours",
       label: m.run_machines_col_hours(),
-      cell: (machine) => <HoursInput machine={machine} save={(change) => void save(machine.id, change)} />,
+      cell: (machine) => (
+        <span className="flex flex-col gap-1">
+          <HoursInput machine={machine} save={(change) => void save(machine.id, change)} />
+          {machine.onFrom !== null && (
+            <label className="inline-flex items-center gap-2 text-xs text-subtext">
+              <Switch
+                checked={machine.stopAtEnd}
+                aria-label={m.run_machines_stop_at_end_for({ machine: machineLabel(machine) })}
+                onClick={() => void save(machine.id, { stopAtEnd: !machine.stopAtEnd })}
+              />
+              <span aria-hidden="true">{m.run_machines_stop_at_end()}</span>
+            </label>
+          )}
+        </span>
+      ),
     },
     {
       id: "held",

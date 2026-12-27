@@ -53,6 +53,7 @@ diesel::table! {
         held -> Bool,
         suspends -> Nullable<BigInt>,
         updated_at -> BigInt,
+        stop_at_end -> Bool,
     }
 }
 
@@ -126,6 +127,7 @@ diesel::table! {
         told_lost_at -> Nullable<BigInt>,
         created_at -> BigInt,
         updated_at -> BigInt,
+        stopped_for -> Nullable<Text>,
     }
 }
 

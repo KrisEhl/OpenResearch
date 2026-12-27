@@ -214,6 +214,12 @@ pub struct ExpRunArgs {
     #[arg(long)]
     #[serde(default)]
     pub resumable: bool,
+    /// The run needs nothing that only one machine has, so orx may start it on another of your
+    /// machines (this computer or an SSH machine it has run on) when the one named has no room.
+    /// orx tells the chat which machine the run went to.
+    #[arg(long)]
+    #[serde(default)]
+    pub any_machine: bool,
     /// The chat that ran `orx exp run`, which `orx up` takes from the request's caller.
     #[arg(skip)]
     #[serde(skip)]

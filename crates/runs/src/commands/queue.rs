@@ -54,6 +54,7 @@ pub(super) struct Load {
 
 enum Decision {
     Start(Vec<u32>),
+    StartOn(String, Vec<u32>),
     Short(String),
     Complain(String),
     Wait(String),
@@ -74,7 +75,27 @@ pub fn machine_name(id: &str) -> String {
     }
 }
 
-fn machine_of_key(key: &Key) -> Option<String> {
+fn placed_text(entry: &QueueEntry, machine: &str) -> String {
+    format!(
+        "{} was asked for with --any-machine and {} cannot take it now, so it starts on {}.",
+        entry.label(),
+        entry
+            .machine
+            .as_deref()
+            .map_or_else(String::new, machine_name),
+        machine_name(machine)
+    )
+}
+
+pub(super) fn is_on(from: i64, until: i64, minute: i64) -> bool {
+    if from <= until {
+        (from..until).contains(&minute)
+    } else {
+        minute >= from || minute < until
+    }
+}
+
+pub(super) fn machine_of_key(key: &Key) -> Option<String> {
     match key {
         Key::Ssh { host, .. } => Some(format!("ssh:{host}")),
         Key::Local => Some(LOCAL_MACHINE.to_string()),
@@ -207,29 +228,62 @@ impl Runs {
                 swarm = Some(share.swarm);
             }
         }
+        let Some(own) = &entry.machine else {
+            return Ok((Decision::Start(Vec::new()), swarm));
+        };
+        let first = self.fits(db, entry, own, used, minute)?;
+        let anywhere =
+            serde_json::from_str::<ExpRunArgs>(&entry.args_json).is_ok_and(|args| args.any_machine);
+        if !anywhere || matches!(first, Decision::Start(_)) {
+            return Ok((first, swarm));
+        }
+        let mut later = false;
+        for row in db.machines()? {
+            let sized = row.dedicated_cpus.or(row.cpus).is_some()
+                && (entry.needs_gpus == 0 || row.dedicated_gpus.is_some() || row.gpus.is_some());
+            if row.id == *own || !sized {
+                continue;
+            }
+            match self.fits(db, entry, &row.id, used, minute)? {
+                Decision::Start(devices) => return Ok((Decision::StartOn(row.id, devices), swarm)),
+                Decision::Hold(_) => {}
+                _ => later = true,
+            }
+        }
+        Ok((
+            match first {
+                Decision::Hold(_) if later => {
+                    Decision::Wait("no machine that fits it has room right now".into())
+                }
+                other => other,
+            },
+            swarm,
+        ))
+    }
+
+    fn fits(
+        &self,
+        db: RunsDb<'_>,
+        entry: &QueueEntry,
+        machine: &str,
+        used: &HashMap<String, Load>,
+        minute: i64,
+    ) -> Result<Decision> {
         let mut devices = Vec::new();
-        if let Some(machine) = &entry.machine {
+        {
             let row = db.machine(machine)?.unwrap_or_default();
             let name = machine_name(machine);
             if row.held {
-                return Ok((Decision::Wait(format!("{name} is held")), swarm));
+                return Ok(Decision::Wait(format!("{name} is held")));
             }
             let hours = row.on_from.zip(row.on_until);
             if let Some((from, until)) = hours {
-                let on = if from <= until {
-                    (from..until).contains(&minute)
-                } else {
-                    minute >= from || minute < until
-                };
-                if !on {
-                    return Ok((
-                        Decision::Wait(format!(
-                            "{name} is only on from {} to {}",
-                            clock(from),
-                            clock(until)
-                        )),
-                        swarm,
-                    ));
+                if !is_on(from, until, minute) {
+                    return Ok(Decision::Wait(format!(
+                        "{name} is only on from {} to {}",
+                        clock(from),
+                        clock(until)
+                    )));
                 }
             }
             if let Some(alias) = machine.strip_prefix("ssh:") {
@@ -242,13 +296,12 @@ impl Runs {
                             )),
                             None => Decision::Wait(format!("{name} cannot be reached")),
                         };
-                        return Ok((decision, swarm));
+                        return Ok(decision);
                     }
                     Some(Status::NeedsAuth) => {
-                        return Ok((
-                            Decision::Wait(format!("{name} needs you to sign in to it again")),
-                            swarm,
-                        ));
+                        return Ok(Decision::Wait(format!(
+                            "{name} needs you to sign in to it again"
+                        )));
                     }
                     _ => {}
                 }
@@ -258,21 +311,15 @@ impl Runs {
             if let Some(total) = row.dedicated_cpus.or(row.cpus) {
                 let needs = entry.needs_cpus;
                 if needs > total {
-                    return Ok((
-                        Decision::Hold(format!(
-                            "it needs {needs} core(s) and {name} gives orx {total}"
-                        )),
-                        swarm,
-                    ));
+                    return Ok(Decision::Hold(format!(
+                        "it needs {needs} core(s) and {name} gives orx {total}"
+                    )));
                 }
                 let free = (total - load.cpus).max(0);
                 if needs > free {
-                    return Ok((
-                        Decision::Short(format!(
-                            "needs {needs} core(s); {free} of {total} free on {name}"
-                        )),
-                        swarm,
-                    ));
+                    return Ok(Decision::Short(format!(
+                        "needs {needs} core(s); {free} of {total} free on {name}"
+                    )));
                 }
             }
             if entry.needs_gpus > 0 {
@@ -285,13 +332,10 @@ impl Runs {
                 match pool {
                     Some(pool) => {
                         if needs > pool.len() {
-                            return Ok((
-                                Decision::Hold(format!(
-                                    "it needs {needs} GPU(s) and {name} gives orx {}",
-                                    pool.len()
-                                )),
-                                swarm,
-                            ));
+                            return Ok(Decision::Hold(format!(
+                                "it needs {needs} GPU(s) and {name} gives orx {}",
+                                pool.len()
+                            )));
                         }
                         let unheld: Vec<u32> = pool
                             .iter()
@@ -314,7 +358,7 @@ impl Runs {
                                     pool.len()
                                 )
                             };
-                            return Ok((Decision::Short(reason), swarm));
+                            return Ok(Decision::Short(reason));
                         }
                         devices = free.into_iter().take(needs).collect();
                     }
@@ -327,7 +371,7 @@ impl Runs {
                 }
             }
         }
-        Ok((Decision::Start(devices), swarm))
+        Ok(Decision::Start(devices))
     }
 
     fn pass(&self, wiring: &Wiring) -> Result<Pass> {
@@ -376,7 +420,42 @@ impl Runs {
                     kept.insert(machine.clone(), entry.label());
                 }
             }
+            let mut entry = entry;
+            let decision = match decision {
+                Decision::StartOn(machine, devices) => match kept.get(&machine) {
+                    Some(first) => Decision::Wait(format!(
+                        "room on {} is kept for {first}, which has waited longer",
+                        machine_name(&machine)
+                    )),
+                    None => {
+                        db.queue_move(entry.id, &machine)?;
+                        db.scheduler_event(
+                            Some(entry.id),
+                            Some(&machine),
+                            "placed",
+                            &format!(
+                                "instead of {}",
+                                entry
+                                    .machine
+                                    .as_deref()
+                                    .map_or_else(String::new, machine_name)
+                            ),
+                        )?;
+                        if let Some(chat) = entry.chat_session_id.clone() {
+                            pass.told.push((
+                                chat,
+                                entry.id,
+                                format!("[QUEUE] {}", placed_text(&entry, &machine)),
+                            ));
+                        }
+                        entry.machine = Some(machine);
+                        Decision::Start(devices)
+                    }
+                },
+                other => other,
+            };
             match decision {
+                Decision::StartOn(..) => {}
                 Decision::Start(devices) => {
                     if !db.queue_claim(entry.id, &devices)? {
                         continue;
@@ -447,7 +526,15 @@ impl Runs {
             if let Ok(rows) = db.machines() {
                 machines.extend(
                     rows.into_iter()
-                        .filter(|row| row.sampled_at.is_none())
+                        .filter(|row| {
+                            row.sampled_at.is_none()
+                                && row.id.strip_prefix("ssh:").is_none_or(|alias| {
+                                    matches!(
+                                        self.runtime.host_status(alias),
+                                        Ok(Some(Status::Live))
+                                    )
+                                })
+                        })
                         .map(|row| row.id),
                 );
             }
@@ -527,6 +614,23 @@ impl Runs {
             let mut args: ExpRunArgs = serde_json::from_str(&entry.args_json)?;
             args.chat_session_id = entry.chat_session_id.clone();
             args.force |= entry.attempt > 1;
+            if let Some(machine) = &entry.machine {
+                let asked = (wiring.queue.machine)(&entry.project_id, &args)?;
+                if asked.as_deref() != Some(machine.as_str()) {
+                    match machine.strip_prefix("ssh:") {
+                        Some(alias) => {
+                            args.backend = Some("ssh".into());
+                            args.host = Some(alias.to_string());
+                        }
+                        None => {
+                            args.backend = Some("local".into());
+                            args.host = None;
+                        }
+                    }
+                    args.flavor = None;
+                    args.container = None;
+                }
+            }
             let experiment = RunsDb(&self.store())
                 .get_local_experiment(&entry.experiment_id)?
                 .ok_or_else(|| anyhow!("Local experiment {} not found.", entry.experiment_id))?;
@@ -702,6 +806,24 @@ impl Runs {
         drop(pass);
         if let Some(own) = own? {
             return match self.start_entry(wiring, &own).await {
+                Ok(Asked::Started {
+                    run_id,
+                    backend,
+                    mut warnings,
+                }) => {
+                    let placed = own
+                        .machine
+                        .as_ref()
+                        .filter(|to| entry.machine.as_ref() != Some(*to));
+                    if let Some(to) = placed {
+                        warnings.push(placed_text(&entry, to));
+                    }
+                    Ok(Asked::Started {
+                        run_id,
+                        backend,
+                        warnings,
+                    })
+                }
                 Ok(asked) => Ok(asked),
                 Err(error) => {
                     let reason = format!("{error:#}");
@@ -868,6 +990,7 @@ pub struct MachineView {
     #[schemars(schema_with = "system::schema::nullable::<i64>")]
     pub on_until: Option<i64>,
     pub held: bool,
+    pub stop_at_end: bool,
     #[schemars(schema_with = "system::schema::nullable::<String>")]
     pub reach: Option<String>,
     pub runs: Vec<String>,
@@ -966,6 +1089,7 @@ fn view(runs: &Runs) -> Result<QueueView> {
                 on_from: row.on_from,
                 on_until: row.on_until,
                 held: row.held,
+                stop_at_end: row.stop_at_end,
                 reach: row.id.strip_prefix("ssh:").and_then(|alias| {
                     match runs.runtime.host_status(alias).ok().flatten()? {
                         Status::Backoff => Some("unreachable".to_string()),
@@ -1142,6 +1266,8 @@ pub struct MachineChange {
     pub hours: Option<Option<MachineHours>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop_at_end: Option<bool>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, JsonSchema)]
@@ -1207,6 +1333,14 @@ impl Command for ChangeMachine {
                 change
                     .held
                     .map(|held| if held { "held" } else { "released" }.to_string()),
+                change.stop_at_end.map(|stop| {
+                    if stop {
+                        "runs stop when its hours end"
+                    } else {
+                        "runs go on when its hours end"
+                    }
+                    .to_string()
+                }),
             ]
             .into_iter()
             .flatten()
@@ -1220,6 +1354,7 @@ impl Command for ChangeMachine {
                     .hours
                     .map(|hours| hours.map(|hours| (hours.from, hours.until))),
                 change.held,
+                change.stop_at_end,
             )?;
             db.scheduler_event(None, Some(&change.id), "machine", &detail)?;
         }

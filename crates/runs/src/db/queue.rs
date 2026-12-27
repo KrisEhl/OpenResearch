@@ -56,6 +56,7 @@ pub struct QueueEntry {
     pub copy_done: bool,
     #[serde(skip)]
     pub told_lost_at: Option<i64>,
+    pub stopped_for: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -164,6 +165,7 @@ pub struct MachineRow {
     pub on_until: Option<i64>,
     pub held: bool,
     pub suspends: Option<i64>,
+    pub stop_at_end: bool,
 }
 
 #[derive(Debug, Clone, Queryable, Selectable, Serialize, Deserialize, JsonSchema)]
@@ -373,6 +375,7 @@ impl RunsDb<'_> {
         dedicated_gpus: Option<Option<Vec<u32>>>,
         hours: Option<Option<(i64, i64)>>,
         held: Option<bool>,
+        stop_at_end: Option<bool>,
     ) -> Result<()> {
         self.machine_seen(id)?;
         let conn = &mut *self.conn();
@@ -398,6 +401,11 @@ impl RunsDb<'_> {
         if let Some(held) = held {
             diesel::update(row)
                 .set(machines::held.eq(held))
+                .execute(conn)?;
+        }
+        if let Some(stop) = stop_at_end {
+            diesel::update(row)
+                .set(machines::stop_at_end.eq(stop))
                 .execute(conn)?;
         }
         diesel::update(row)
@@ -446,15 +454,20 @@ impl RunsDb<'_> {
         let entries: Vec<QueueEntry> = run_queue::table
             .filter(run_queue::state.eq(STARTED))
             .filter(
-                run_queue::run_id.eq_any(
-                    runs::table
-                        .filter(
-                            runs::status
-                                .ne_all(["done", "failed", "cancelled", "lost"])
-                                .or(runs::status.eq("lost").and(runs::updated_at.ge(lost_since))),
-                        )
-                        .select(runs::id.nullable()),
-                ),
+                run_queue::stopped_for
+                    .is_not_null()
+                    .and(run_queue::updated_at.ge(lost_since))
+                    .or(run_queue::run_id.eq_any(
+                        runs::table
+                            .filter(
+                                runs::status
+                                    .ne_all(["done", "failed", "cancelled", "lost"])
+                                    .or(runs::status
+                                        .eq("lost")
+                                        .and(runs::updated_at.ge(lost_since))),
+                            )
+                            .select(runs::id.nullable()),
+                    )),
             )
             .select(QueueEntry::as_select())
             .load(&mut *self.conn())?;
@@ -576,6 +589,26 @@ impl RunsDb<'_> {
         Ok(())
     }
 
+    pub fn queue_stopped(self, id: i64, why: &str) -> Result<()> {
+        diesel::update(run_queue::table.find(id))
+            .set((
+                run_queue::stopped_for.eq(why),
+                run_queue::updated_at.eq(now_ms()),
+            ))
+            .execute(&mut *self.conn())?;
+        Ok(())
+    }
+
+    pub fn queue_move(self, id: i64, machine: &str) -> Result<()> {
+        diesel::update(run_queue::table.find(id))
+            .set((
+                run_queue::machine.eq(machine),
+                run_queue::updated_at.eq(now_ms()),
+            ))
+            .execute(&mut *self.conn())?;
+        Ok(())
+    }
+
     pub fn queue_told_lost(self, id: i64, at: Option<i64>) -> Result<()> {
         diesel::update(run_queue::table.find(id))
             .set((
@@ -615,6 +648,7 @@ impl RunsDb<'_> {
                 run_queue::commit_sha.eq(commit),
                 run_queue::copy_done.eq(false),
                 run_queue::told_lost_at.eq(None::<i64>),
+                run_queue::stopped_for.eq(None::<String>),
                 run_queue::priority.eq(2),
                 run_queue::rank.eq(first.unwrap_or_else(now_ms) - 1),
                 run_queue::updated_at.eq(now_ms()),

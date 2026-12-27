@@ -3407,5 +3407,8 @@
   "home_hand_off_title": "Chuyển giao sang {machine}?",
   "home_hand_off_body": "orx tạo một bản sao cuối, sau đó {machine} trở thành máy chủ nhà và máy tính này ngừng bắt đầu lượt chạy. Các lượt chạy trên máy khác vẫn tiếp tục. Hãy đợi đến khi không tác nhân nào đang làm việc: lượt còn chạy ở đây sẽ bị cắt khỏi máy chủ nhà mới. Đăng nhập của tác nhân không được sao chép, nên hãy đăng nhập từng tác nhân trên {machine}.",
   "home_handing_off": "Đang chuyển giao…",
-  "chat_moved_home": "Tiếp tục trên máy chủ nhà mới"
+  "chat_moved_home": "Tiếp tục trên máy chủ nhà mới",
+  "run_machines_stop_at_end": "Dừng lượt chạy khi hết giờ",
+  "run_machines_stop_at_end_for": "Dừng lượt chạy trên {machine} khi hết giờ của nó",
+  "run_stuck_hours": "Đã dừng khi hết giờ của {machine}"
 }

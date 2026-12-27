@@ -10754,6 +10754,11 @@
           "description": "The run saves its progress in `ORX_CHECKPOINT_DIR` and continues from there when it is\nstarted again (with `--backend local` or `ssh`). orx copies that folder home, and when\nthe run's machine is lost, the user can restart the run on another one.",
           "default": false
         },
+        "anyMachine": {
+          "type": "boolean",
+          "description": "The run needs nothing that only one machine has, so orx may start it on another of your\nSSH machines when the one named has no room. The run's reply names the machine it went to.",
+          "default": false
+        },
         "invocationContext": {
           "type": [
             "string",
@@ -13187,6 +13192,12 @@
             "boolean",
             "null"
           ]
+        },
+        "stopAtEnd": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -13452,6 +13463,9 @@
         "held": {
           "type": "boolean"
         },
+        "stopAtEnd": {
+          "type": "boolean"
+        },
         "reach": {
           "type": [
             "string",
@@ -13483,6 +13497,7 @@
         "onFrom",
         "onUntil",
         "held",
+        "stopAtEnd",
         "reach",
         "runs",
         "waiting"
@@ -16702,6 +16717,12 @@
           "format": "int64"
         },
         "copyError": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stoppedFor": {
           "type": [
             "string",
             "null"

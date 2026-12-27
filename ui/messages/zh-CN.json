@@ -3407,5 +3407,8 @@
   "home_hand_off_title": "移交给 {machine}？",
   "home_hand_off_body": "orx 会做最后一次复制，然后 {machine} 成为主机，这台电脑不再启动运行。其他机器上的运行会继续。请等到没有代理在工作：仍在这里进行的轮次不会进入新主机。代理登录信息不会被复制，请在 {machine} 上登录每个代理。",
   "home_handing_off": "正在移交…",
-  "chat_moved_home": "在新主机上继续"
+  "chat_moved_home": "在新主机上继续",
+  "run_machines_stop_at_end": "时段结束时停止运行",
+  "run_machines_stop_at_end_for": "{machine} 的时段结束时停止其上的运行",
+  "run_stuck_hours": "{machine} 的时段结束时已停止"
 }

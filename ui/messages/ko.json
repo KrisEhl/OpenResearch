@@ -3407,5 +3407,8 @@
   "home_hand_off_title": "{machine}에 넘길까요?",
   "home_hand_off_body": "orx가 마지막 복사본을 만든 뒤 {machine}이(가) 홈이 되고 이 컴퓨터는 실행을 시작하지 않습니다. 다른 머신의 실행은 계속됩니다. 작업 중인 에이전트가 없을 때까지 기다리세요. 여기서 진행 중인 턴은 새 홈에 이어지지 않습니다. 에이전트 로그인은 복사되지 않으므로 {machine}에서 각 에이전트에 로그인하세요.",
   "home_handing_off": "넘기는 중…",
-  "chat_moved_home": "새 홈에서 계속"
+  "chat_moved_home": "새 홈에서 계속",
+  "run_machines_stop_at_end": "시간이 끝나면 실행 중지",
+  "run_machines_stop_at_end_for": "{machine}의 가동 시간이 끝나면 실행 중지",
+  "run_stuck_hours": "{machine}의 가동 시간이 끝나 중지됨"
 }

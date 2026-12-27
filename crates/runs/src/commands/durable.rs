@@ -110,6 +110,9 @@ impl Runs {
             let held = rows.iter().any(|row| row.id == machine && row.held);
             let contact = db.engine_run_state(&run.id)?.map(|state| state.contact);
             let (cause, since) = match (run.status.as_str(), contact) {
+                _ if entry.stopped_for.is_some() => {
+                    ("hours", run.ended_at.unwrap_or(run.updated_at))
+                }
                 ("lost", _) => ("lost", run.ended_at.unwrap_or(run.updated_at)),
                 (_, Some(Contact::Unreachable { since, .. })) if now - since >= ms(LOST_AFTER) => {
                     ("unreachable", since)
@@ -282,6 +285,85 @@ impl Runs {
         Ok(())
     }
 
+    async fn stop_at_hours_end(self: &Arc<Self>) -> Result<()> {
+        let due = {
+            let store = self.store();
+            let db = RunsDb(&store);
+            let minute = db.minute_of_day()?;
+            let off: Vec<String> =
+                db.machines()?
+                    .into_iter()
+                    .filter(|row| {
+                        row.stop_at_end
+                            && row.on_from.zip(row.on_until).is_some_and(|(from, until)| {
+                                !super::queue::is_on(from, until, minute)
+                            })
+                    })
+                    .map(|row| row.id)
+                    .collect();
+            let mut due = Vec::new();
+            if !off.is_empty() {
+                for run in db.list_unfinished_runs()? {
+                    let machine = self
+                        .runtime
+                        .key(&run)
+                        .ok()
+                        .and_then(|key| super::queue::machine_of_key(&key));
+                    if let Some(machine) = machine.filter(|machine| off.contains(machine)) {
+                        let entry = db.queue_for_run(&run.id)?;
+                        if entry
+                            .as_ref()
+                            .is_some_and(|entry| entry.stopped_for.is_some())
+                        {
+                            continue;
+                        }
+                        due.push((run, entry, machine));
+                    }
+                }
+            }
+            due
+        };
+        for (run, entry, machine) in due {
+            if let (Some(entry), Ok(Key::Ssh { root, .. })) = (&entry, self.runtime.key(&run)) {
+                if entry.resumable {
+                    if let Err(error) = self.copy_home(entry, &root).await {
+                        eprintln!(
+                            "orx queue: no last copy of {}'s checkpoints before its machine's hours ended: {error:#}",
+                            entry.label()
+                        );
+                    }
+                }
+            }
+            let stopped = self
+                .cancel(
+                    &run,
+                    &format!("stopped because {}'s hours ended", machine_name(&machine)),
+                    None,
+                )
+                .await;
+            if let Err(error) = stopped {
+                eprintln!(
+                    "orx queue: could not stop run {} at the end of {}'s hours: {error:#}",
+                    run.id,
+                    machine_name(&machine)
+                );
+                continue;
+            }
+            let store = self.store();
+            let db = RunsDb(&store);
+            if let Some(entry) = &entry {
+                db.queue_stopped(entry.id, "hours")?;
+            }
+            db.scheduler_event(
+                entry.as_ref().map(|entry| entry.id),
+                Some(&machine),
+                "stopped",
+                &format!("run {}: hours ended", run.id),
+            )?;
+        }
+        Ok(())
+    }
+
     fn lost_notices(&self) -> Result<Vec<(String, i64, String)>> {
         let store = self.store();
         let db = RunsDb(&store);
@@ -396,7 +478,9 @@ impl Runs {
                 .ok_or_else(|| anyhow!("{} has no run to restart.", entry.label()))?;
             (entry, run)
         };
-        if matches!(run.status.as_str(), "done" | "failed" | "cancelled") {
+        if entry.stopped_for.is_none()
+            && matches!(run.status.as_str(), "done" | "failed" | "cancelled")
+        {
             bail!(
                 "Run {} ended {}. Run the experiment again with `orx exp run` instead.",
                 run.id,
@@ -482,6 +566,11 @@ impl Runs {
         let mut events = self.events();
         loop {
             let mut told = Vec::new();
+            if let Err(error) = self.stop_at_hours_end().await {
+                eprintln!(
+                    "orx queue: could not stop runs at the end of a machine's hours: {error:#}"
+                );
+            }
             match self.lost_notices() {
                 Ok(notices) => told.extend(notices),
                 Err(error) => eprintln!("orx queue: could not check for lost runs: {error:#}"),
@@ -519,6 +608,10 @@ fn lost_text(item: &StuckRun) -> String {
     let what = match item.cause.as_str() {
         "lost" => format!(
             "Run {} ({}) was lost: {} restarted or dropped it.",
+            item.run_id, item.label, item.machine_name
+        ),
+        "hours" => format!(
+            "Run {} ({}) was stopped because {}'s hours ended.",
             item.run_id, item.label, item.machine_name
         ),
         _ => format!(

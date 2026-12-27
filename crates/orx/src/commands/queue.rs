@@ -106,6 +106,7 @@ fn print(view: &QueueView) {
                 match run.cause.as_str() {
                     "lost" => "lost",
                     "held" => "its machine is held",
+                    "hours" => "stopped when its machine's hours ended",
                     _ => "its machine does not answer",
                 },
                 match (run.resumable, run.saved) {
