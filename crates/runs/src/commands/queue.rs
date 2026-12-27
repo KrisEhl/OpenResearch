@@ -444,6 +444,13 @@ impl Runs {
                 .into_iter()
                 .filter_map(|entry| entry.machine)
                 .collect();
+            if let Ok(rows) = db.machines() {
+                machines.extend(
+                    rows.into_iter()
+                        .filter(|row| row.sampled_at.is_none())
+                        .map(|row| row.id),
+                );
+            }
             machines.sort();
             machines.dedup();
             machines

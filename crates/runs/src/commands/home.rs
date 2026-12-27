@@ -118,6 +118,13 @@ impl Runs {
             }
             return Ok(());
         }
+        {
+            let store = self.store();
+            let db = RunsDb(&store);
+            for machine in self.occupancy(db)?.into_keys() {
+                db.machine_seen(&machine)?;
+            }
+        }
         let machines: Vec<String> = RunsDb(&self.store())
             .machines()?
             .into_iter()
