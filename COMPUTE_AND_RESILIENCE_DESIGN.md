@@ -1,6 +1,6 @@
 # Compute use and resilience: design
 
-Status: proposal, nothing built. Written 2026-12-25 for this fork.
+Status: built and installed by 2026-12-28, except what "Built so far" and [docs/fork/FOLLOW_UP.md](docs/fork/FOLLOW_UP.md) list as open. Written 2026-12-25 for this fork.
 
 This document plans how orx should schedule experiment runs, survive a machine dropping out,
 survive an agent losing its context, and let the home machine move. It builds on two research
@@ -8,7 +8,7 @@ passes (sources in [Evidence](#evidence)) and on a reading of the current code.
 
 ## Built so far
 
-As of 2026-12-26, uncommitted on `feat/findings-tab`, not installed:
+Built by 2026-12-26:
 
 - **Stage 1, queue and dispatcher.** `orx exp run` queues a run that cannot start and code starts
   it later; `--after`, `--after-ok`, `--priority`; `orx queue` with list, cancel, hold, release,
@@ -56,7 +56,7 @@ Where the build differs from the text below:
 - Waiting reasons are English only, like error text.
 - Not built: a command to remove the fork tables again.
 
-Added on 2026-12-26, also uncommitted and not installed:
+Added on 2026-12-26:
 
 - **Stage 4, checkpoints.** Every queued run gets `ORX_ATTEMPT` and a folder in
   `ORX_CHECKPOINT_DIR` that outlives the run. `orx exp run --resumable` says the run continues from

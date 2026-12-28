@@ -28,6 +28,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 - **Before swapping a new build in,** move the installed app to a backup folder outside the repo, so the previous build can be put back.
 - **To try a command as an agent would without the app:** `node dev.ts`, then run `target/debug/orx` with `ORX_DATA_DIR`, `XDG_CONFIG_HOME` and `ORX_CACHE_DIR` pointing into `.dev/` as `dev.ts` sets them, and `ORX_CHAT_SESSION_ID` set to a chat created through `POST /api/chat/sessions`.
 - **The e2e suite needs Playwright's browser once:** `pnpm --dir e2e exec playwright install chromium-headless-shell`.
+- **The full description of every fork feature and the follow-up work** is in [docs/fork/](docs/fork/README.md).
 - **The design for scheduling, machine loss, agent context and moving the home** is in [COMPUTE_AND_RESILIENCE_DESIGN.md](COMPUTE_AND_RESILIENCE_DESIGN.md), with what is built so far at its top.
 - **Design notes for the research view** are in [RESEARCH_VIEW_REQUIREMENTS.md](RESEARCH_VIEW_REQUIREMENTS.md): what orx stores today, what the view needs, and what was decided.
 
