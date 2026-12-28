@@ -805,7 +805,26 @@ impl Runs {
         let own = self.dispatch_in_pass(wiring, Some(entry.id)).await;
         drop(pass);
         if let Some(own) = own? {
-            return match self.start_entry(wiring, &own).await {
+            let (runs, wiring, starting) = (self.clone(), wiring.clone(), own.clone());
+            let started = tokio::spawn(async move {
+                let started = runs.start_entry(&wiring, &starting).await;
+                if let Err(error) = &started {
+                    let reason = format!("{error:#}");
+                    let store = runs.store();
+                    let db = RunsDb(&store);
+                    db.queue_set_state(starting.id, &[STARTING], CANCELLED, Some(&reason), None)?;
+                    db.scheduler_event(
+                        Some(starting.id),
+                        starting.machine.as_deref(),
+                        "refused",
+                        &reason,
+                    )?;
+                }
+                started
+            })
+            .await
+            .map_err(|error| anyhow!("Starting {} stopped unexpectedly: {error}", own.label()))?;
+            return match started {
                 Ok(Asked::Started {
                     run_id,
                     backend,
@@ -824,15 +843,7 @@ impl Runs {
                         warnings,
                     })
                 }
-                Ok(asked) => Ok(asked),
-                Err(error) => {
-                    let reason = format!("{error:#}");
-                    let store = self.store();
-                    let db = RunsDb(&store);
-                    db.queue_set_state(own.id, &[STARTING], CANCELLED, Some(&reason), None)?;
-                    db.scheduler_event(Some(own.id), own.machine.as_deref(), "refused", &reason)?;
-                    Err(error)
-                }
+                other => other,
             };
         }
         let store = self.store();
@@ -895,7 +906,13 @@ impl Runs {
                 Some(run) => {
                     db.queue_set_state(entry.id, &[STARTING], STARTED, None, Some(&run))?
                 }
-                None => db.queue_set_state(entry.id, &[STARTING], WAITING, None, None)?,
+                None => db.queue_set_state(
+                    entry.id,
+                    &[STARTING],
+                    HELD,
+                    Some("orx stopped while this run was starting; release it to start it"),
+                    None,
+                )?,
             };
         }
         Ok(())
