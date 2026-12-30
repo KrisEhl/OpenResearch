@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import type { Page, Route } from '@playwright/test'
+import type { Page, Route, WebSocketRoute } from '@playwright/test'
+import { present } from '../src/shape.ts'
 import { chatState, composer, expect, send, test, told } from '../src/test.ts'
 
 const MESSAGE = '**/api/chat/sessions/*/message'
@@ -15,8 +16,8 @@ async function pickModel(page: Page, model: string) {
   await page.getByRole('textbox', { name: /Search models/i }).press('Enter')
 }
 
-async function openChat(page: Page, project: { open: (page: Page) => Promise<void> }, agent: { script: (match: string, steps: { say: string }[]) => void }) {
-  agent.script('Plan the run.', [{ say: 'Use the baseline.' }])
+async function openChat(page: Page, project: { open: (page: Page) => Promise<void> }, agent: { script: (match: string, steps: ({ say: string } | { run: string })[]) => void }) {
+  agent.script('Plan the run.', [{ run: 'true' }, { say: 'Use the baseline.' }])
   await project.open(page)
   await send(page, 'Plan the run.')
   await expect(page.getByText('Use the baseline.')).toBeVisible()
@@ -24,7 +25,7 @@ async function openChat(page: Page, project: { open: (page: Page) => Promise<voi
 }
 
 async function askAboutReply(page: Page, reply: string) {
-  await page.getByText(reply).evaluate((element) => getSelection()!.selectAllChildren(element))
+  await page.getByText(reply).evaluate((element) => getSelection()?.selectAllChildren(element))
   await page.getByRole('button', { name: 'Ask about this' }).click()
 }
 
@@ -51,7 +52,7 @@ test('a message being typed is still there after a reload, with its note and fil
     await askAboutReply(page, 'Use the baseline.')
     await pasteFile(page, 'seeds.csv')
     await page.keyboard.type('Which seed?')
-    await expect.poll(() => page.evaluate(() => JSON.stringify({ ...sessionStorage })), { message: 'the file finished uploading' }).toContain('uploadedAt')
+    await expect.poll(() => page.evaluate(() => JSON.stringify(sessionStorage)), { message: 'the file finished uploading' }).toContain('uploadedAt')
     await page.reload()
     await expect(composer(page)).toContainText('Which seed?')
     await expect(page.getByRole('button', { name: '1 annotation' })).toBeVisible()
@@ -359,8 +360,8 @@ test('a refused message returns to an empty message box and stays apart from new
   await expect(page.getByText('Not sent', { exact: true })).toBeVisible()
   await expect(composer(page)).toHaveText('Then unfreeze it.')
 
-  const saved = () => page.evaluate(() => JSON.stringify({ ...sessionStorage }))
-  const chat = /\/tasks\/([^/?#]+)/.exec(page.url())![1]
+  const saved = () => page.evaluate(() => JSON.stringify(sessionStorage))
+  const chat = present(/\/tasks\/([^/?#]+)/.exec(page.url())?.[1], 'an open chat')
   const listening = page.waitForEvent('websocket')
     .then((socket) => socket.waitForEvent('framereceived', ({ payload }) => String(payload).includes('"ready"')))
   await page.goto('/projects')
@@ -393,8 +394,8 @@ test('a model picked while a takeover is still uploading replaces the takeoverâ€
   const picker = modelPicker(page)
   await pickModel(page, 'GPT E2E')
   await expect(picker).toHaveAccessibleName(/GPT E2E/)
-  const uploading = Promise.withResolvers<void>()
-  await page.route('**/api/chat/attachments*', () => uploading.resolve(), { times: 1 })
+  const uploading = Promise.withResolvers<undefined>()
+  await page.route('**/api/chat/attachments*', () => uploading.resolve(undefined), { times: 1 })
   await composer(page).click()
   await pasteFile(page, 'seeds.csv')
   await uploading.promise
@@ -416,8 +417,8 @@ test('a second message sent while the first is still uploading keeps the model p
   await agent.reached('sizing')
 
   await pickModel(page, 'Sonnet 4.6')
-  const uploading = Promise.withResolvers<void>()
-  await page.route('**/api/chat/attachments*', () => uploading.resolve(), { times: 1 })
+  const uploading = Promise.withResolvers<undefined>()
+  await page.route('**/api/chat/attachments*', () => uploading.resolve(undefined), { times: 1 })
   await composer(page).click()
   await pasteFile(page, 'seeds.csv')
   await uploading.promise
@@ -431,4 +432,100 @@ test('a second message sent while the first is still uploading keeps the model p
   await page.reload()
   await page.getByRole('button', { name: 'Put back Check seed 4.' }).click()
   await expect(modelPicker(page)).toHaveAccessibleName(/Sonnet 4.6/)
+})
+
+async function listenThrough(page: Page) {
+  const events = { deaf: false, sockets: [] as WebSocketRoute[] }
+  await page.routeWebSocket('**/api/events/ws', (socket) => {
+    socket.connectToServer().onMessage((message) => {
+      if (!events.deaf) socket.send(message)
+    })
+    events.sockets.push(socket)
+  })
+  return events
+}
+
+test('a message stays in its chat while its file uploads and another window sends', async ({ page, context, project, agent }) => {
+  const events = await listenThrough(page)
+  await openChat(page, project, agent)
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await expect(other.getByText('Use the baseline.')).toBeVisible()
+
+  const uploading = Promise.withResolvers<Route>()
+  await page.route('**/api/chat/attachments*', (route) => uploading.resolve(route), { times: 1 })
+  await composer(page).click()
+  await pasteFile(page, 'seeds.csv')
+  const upload = await uploading.promise
+  await page.keyboard.type('Read the seeds.')
+  await page.keyboard.press('Enter')
+  const sent = page.getByRole('feed').getByText('Read the seeds.')
+  const progress = page.getByRole('progressbar', { name: /upload/i })
+  await expect(sent).toHaveCount(1)
+  await expect(progress).toBeVisible()
+
+  await test.step('this window sees the other message arrive', async () => {
+    agent.script('Pick a budget.', [{ say: 'Forty hours.' }])
+    await send(other, 'Pick a budget.')
+    await expect(page.getByText('Forty hours.')).toBeVisible()
+    await expect(sent).toHaveCount(1)
+    await expect(progress).toBeVisible()
+  })
+
+  await test.step('this window was disconnected when the other message arrived', async () => {
+    agent.script('Name the sweep.', [{ say: 'Call it warmup.' }])
+    events.deaf = true
+    await send(other, 'Name the sweep.')
+    await expect(other.getByText('Call it warmup.')).toBeVisible()
+    await expect(page.getByText('Name the sweep.')).toHaveCount(0)
+    events.deaf = false
+    await present(events.sockets.at(-1), 'an open socket').close()
+    await expect(page.getByText('Call it warmup.')).toBeVisible()
+    await expect(sent).toHaveCount(1)
+    await expect(progress).toBeVisible()
+  })
+
+  agent.script('Read the seeds.', [{ say: 'Three seeds.' }])
+  await upload.continue()
+  await expect(page.getByText('Three seeds.')).toBeVisible()
+  await expect(progress).toBeHidden()
+  await expect(sent).toHaveCount(1)
+  expect(told(await chatState(page), 'Read the seeds.')).toEqual({ sent: 1, steered: 0 })
+})
+
+test('a file sent while the agent works shows once when the page reconnects before the answer', async ({ page, project, agent }) => {
+  const events = await listenThrough(page)
+  await openChat(page, project, agent)
+  agent.script('Train the probe.', [{ hold: 'training' }, { say: 'The probe is trained.' }])
+  await send(page, 'Train the probe.')
+  await agent.reached('training')
+
+  const uploading = Promise.withResolvers<Route>()
+  await page.route('**/api/chat/attachments*', (route) => uploading.resolve(route), { times: 1 })
+  await composer(page).click()
+  await pasteFile(page, 'seeds.csv')
+  const upload = await uploading.promise
+  await page.keyboard.type('Read the seeds.')
+  await page.keyboard.press('Enter')
+  const sent = page.getByRole('feed').getByText('Read the seeds.')
+  await expect(sent).toHaveCount(1)
+  agent.release('training')
+  await expect(page.getByText('The probe is trained.')).toBeVisible()
+
+  const answering = Promise.withResolvers<Route>()
+  await page.route(MESSAGE, async (route) => {
+    await expect(await route.fetch()).toBeOK()
+    answering.resolve(route)
+  }, { times: 1 })
+  agent.script('Read the seeds.', [{ say: 'Three seeds.' }])
+  events.deaf = true
+  await upload.continue()
+  const answer = await answering.promise
+  events.deaf = false
+  await present(events.sockets.at(-1), 'an open socket').close()
+  await expect(page.getByText('Three seeds.')).toBeVisible()
+  await expect(sent).toHaveCount(1)
+  await answer.abort('connectionfailed')
+  await expect(page.getByRole('progressbar', { name: /upload/i })).toBeHidden()
+  await expect(sent).toHaveCount(1)
 })

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
+use ::ssh::SshTarget;
 use api::{bad_request, ApiError, Command, Method, StatusCode};
-use remote::ssh::SshTarget;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use system::error::{anyhow, bail, Result};
@@ -192,7 +192,7 @@ impl Runs {
         }
         let ssh = SshTarget::alias(alias);
         let version = env!("CARGO_PKG_VERSION");
-        let said = remote::ssh::run_direct(
+        let said = ::ssh::run_direct(
             &ssh,
             &format!("{ORX} version 2>/dev/null; {ORX} home --help >/dev/null 2>&1 && echo fork-home-ok; true"),
         )
@@ -238,11 +238,11 @@ impl Runs {
                 started.elapsed().as_millis() as i64,
             )?;
             let (_, dest) = place(target);
-            remote::ssh::run_direct(
+            ::ssh::run_direct(
                 &ssh,
                 &format!(
                     "{ORX} home take-over --replace --from {}",
-                    remote::ssh::remote_path(&dest).replace("~/", "$HOME/")
+                    ::ssh::remote_path(&dest).replace("~/", "$HOME/")
                 ),
             )
             .await

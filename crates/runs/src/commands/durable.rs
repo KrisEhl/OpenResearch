@@ -2,19 +2,19 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ::ssh::{Copy, SshTarget};
 use compute::handle::Key;
 use compute::Contact;
-use orx_host_proto::{Request, Response};
-use remote::ssh::{Copy, SshTarget};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use supervisor_shared::messages::{Request, Response};
 use system::error::{anyhow, bail, Result};
 
 use super::queue::{machine_name, LOCAL_MACHINE};
 use super::{Runs, Wiring};
 use crate::db::{indices, is_terminal_status, MachineRow, QueueEntry, RunsDb};
 use crate::runtime::LiveHost;
-use remote::transport::Status;
+use ::ssh::transport::Status;
 
 const TEND: Duration = Duration::from_secs(60);
 const COPY_EVERY: Duration = Duration::from_secs(10 * 60);
@@ -225,7 +225,7 @@ impl Runs {
                 alias,
                 format!(
                     "d={}; [ -d \"$d\" ] || {{ echo 0; exit 0; }}; du -sk \"$d\" | cut -f1",
-                    remote::ssh::remote_path(&remote).replace("~/", "$HOME/")
+                    ::ssh::remote_path(&remote).replace("~/", "$HOME/")
                 ),
             )
             .await?
@@ -241,7 +241,7 @@ impl Runs {
                 COPY_LIMIT_KB / 1_048_576
             );
         }
-        remote::ssh::copy_dir(
+        ::ssh::copy_dir(
             &SshTarget::alias(alias),
             Copy::Home {
                 remote: &remote,
@@ -518,7 +518,7 @@ impl Runs {
                 let Key::Ssh { root, .. } = crate::runtime::Runtime::host_key(alias, false)? else {
                     bail!("{alias} isn't an SSH host");
                 };
-                remote::ssh::copy_dir(
+                ::ssh::copy_dir(
                     &SshTarget::alias(alias),
                     Copy::Away {
                         local: &local,

@@ -25,9 +25,9 @@ date, and lets the user answer a waiting question; the answer goes to the open c
 
 ### Code
 
-`crates/projects/src/research.rs` (parser and checks), `crates/projects/src/routes/research.rs`,
+`crates/projects/src/research.rs` (parser and checks), `crates/runs/src/commands/record.rs`,
 `crates/runs/src/commands/record.rs` (checks against the store),
-`crates/orx/src/commands/research.rs`, `ui/src/components/FindingsTab.tsx`,
+`crates/orx/src/commands/research.rs`, `ui/src/components/files/FindingsTab.tsx`,
 `shipped-prompts/skills/orx-research-record/SKILL.md`.
 
 ### Limits
@@ -101,8 +101,8 @@ A run that can never fit (it asks for more than the machine gives orx) is held, 
 
 `crates/runs/src/commands/queue.rs` (`ask`, `decide`, `fits`, `pass`, `dispatch`,
 `run_queue`), `crates/runs/src/db/queue.rs`, `crates/store/migrations/9001_fork_run_queue/`,
-`crates/orx/src/commands/queue.rs`, `ui/src/components/run/QueuedRuns.tsx`,
-`ui/src/components/machines/RunMachines.tsx`.
+`crates/orx/src/commands/queue.rs`, `ui/src/components/runs/QueuedRuns.tsx`,
+`ui/src/components/settings/RunMachines.tsx`.
 
 ### Limits
 
@@ -180,7 +180,7 @@ the record, the note, the queue and its runs. `/fresh-now` skips the first turn.
 its id, its runs and its place in a swarm.
 
 Code: `crates/chats/src/fresh.rs`, `crates/chats/src/switch.rs`, `crates/chats/src/handoff.rs`,
-`ui/src/components/ChatPanel.tsx`. Tests: `e2e/tests/fresh.spec.ts`.
+`ui/src/components/chat/ChatPanel.tsx`. Tests: `e2e/tests/fresh.spec.ts`.
 
 Limits: the user starts it; orx does not know how full a chat's context is.
 
@@ -198,7 +198,7 @@ Layout on the target: `~/.orx/standby/<home's name>/` on an ssh machine, or
 `outside/<project id>/`.
 
 Code: `crates/runs/src/commands/standby.rs`, `crates/orx/src/commands/standby.rs`,
-`ui/src/components/machines/Standbys.tsx`. Tests: `e2e/tests/standby.spec.ts`.
+`ui/src/components/settings/Standbys.tsx`. Tests: `e2e/tests/standby.spec.ts`.
 
 ## 9. Moving the home
 
@@ -230,7 +230,7 @@ This fork's orx of the same version on the target
 ### Code
 
 `crates/runs/src/commands/home.rs`, `crates/orx/src/commands/home.rs`,
-`crates/chats/src/switch.rs` (`rehome`), `crates/remote/src/ssh.rs` (`run_direct`, `push_dir`).
+`crates/chats/src/switch.rs` (`rehome`), `crates/ssh/src/lib.rs` (`run_direct`, `push_dir`).
 
 ### Limits
 
@@ -253,7 +253,7 @@ This fork's orx of the same version on the target
 - Nothing leaves the machine and agents supply nothing.
 
 Code: `crates/orx/src/commands/up/cost.rs`, `crates/turns/src/db/cost.rs`,
-`crates/system/src/cost_log.rs`, `ui/src/components/CostTab.tsx`.
+`crates/system/src/cost_log.rs`, `ui/src/components/runs/CostTab.tsx`.
 
 ## 11. Progress tab
 
@@ -263,7 +263,7 @@ Code: `crates/orx/src/commands/up/cost.rs`, `crates/turns/src/db/cost.rs`,
   choice are remembered.
 - A handle resizes the list against the chart.
 
-Code: `ui/src/components/ExperimentsClimb.tsx`, `ui/src/components/MainMetricMenu.tsx`.
+Code: `ui/src/components/runs/ExperimentsClimb.tsx`, `ui/src/components/runs/MainMetricMenu.tsx`.
 
 ## 12. Tables, tabs and keys
 

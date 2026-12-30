@@ -147,9 +147,9 @@ Read from the code on `feat/findings-tab` after the v0.3.0 merge.
 ### Machines
 
 - Each worker runs the `orx-host` program, installed and updated by the home. It already has:
-  - a wrapper process around every run (`crates/orx-host/src/wrapper.rs`) with a run directory
+  - a wrapper process around every run (`crates/supervisor/src/wrap/mod.rs`) with a run directory
     holding `launch.json`, `run.sh`, `started`, `exit.json`;
-  - a keep-awake hold while a run is active (`crates/orx-host/src/awake.rs`);
+  - a keep-awake hold while a run is active (`crates/supervisor/src/wrap/awake.rs`);
   - a load sample: CPU, memory, disk, per-GPU use and memory (`orx_usage::MachineUsage`,
     request `Sample`);
   - the machine's boot id, so a reboot is detected.
@@ -178,7 +178,7 @@ Read from the code on `feat/findings-tab` after the v0.3.0 merge.
 - The data directory `~/.local/share/openresearch/` holds `store.db` (209 MB), `files/` (1.3 GB),
   `repos/`, `worktrees/`, `run-logs/`, `source-snapshots/`, `chat-attachments/`, `cost-log/`.
   Settings are in `~/.config/openresearch/settings.json`.
-- **Connect to remote** already exists (`crates/remote/src/gateway.rs`): orx installs itself on
+- **Connect to remote** already exists (`crates/remote-app/src/gateway.rs`): orx installs itself on
   another machine with its own store there, and the app on the Mac becomes a window onto it. Work on
   that machine keeps running when the Mac disconnects.
 - `orx project share` writes a project with its chats, logs and artifacts to a `.orx` file, and

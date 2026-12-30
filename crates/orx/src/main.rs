@@ -187,11 +187,11 @@ enum Command {
     #[command(name = "remote-host", hide = true)]
     RemoteHost(RemoteHostArgs),
 
-    /// Internal: writes what orx gives agents as JSON, for `scripts/agent-surface.mjs`.
+    /// Internal: writes what orx gives agents as JSON, for `scripts/agent-surface.ts`.
     #[command(name = "agent-surface", hide = true)]
     AgentSurface { out: std::path::PathBuf },
 
-    /// Internal: prints the dashboard API's commands, events and errors as JSON Schema, for `ui/scripts/api-gen.mjs`.
+    /// Internal: prints the dashboard API's commands, events and errors as JSON Schema, for `ui/scripts/api-gen.ts`.
     #[command(name = "schema", hide = true)]
     Schema {
         /// Check the routes older clients call against crates/orx/src/commands/up/frozen.json, failing on a removed route, a changed method, or a removed or newly required field.
@@ -1324,7 +1324,7 @@ const OWNERS: store::Owners = store::Owners {
 
 fn main() {
     #[cfg(unix)]
-    if let Some(error) = remote::ssh::shell::stand_in() {
+    if let Some(error) = ssh::shell::stand_in() {
         eprintln!("orx: could not start a shell for ssh: {error}");
         std::process::exit(1);
     }
@@ -1332,7 +1332,7 @@ fn main() {
     let mut args = std::env::args_os().skip(1);
     if args.next().as_deref() == Some(std::ffi::OsStr::new("keep")) {
         let status = match (args.next(), args.next()) {
-            (Some(dir), None) => orx_keep::run(std::path::Path::new(&dir)).map_or(1, |()| 0),
+            (Some(dir), None) => keeper::run(std::path::Path::new(&dir)).map_or(1, |()| 0),
             _ => {
                 eprintln!("usage: orx keep KEEPER_DIR");
                 2
@@ -1364,16 +1364,16 @@ async fn run_cli() {
         return;
     }
     if std::env::var_os("ORX_ENGINE_ASKPASS").is_some() {
-        if remote::transport::askpass::relay().await.is_err() {
+        if ssh::transport::askpass::relay().await.is_err() {
             std::process::exit(1);
         }
         return;
     }
     if std::env::args().nth(1).as_deref() == Some("ssh-service") {
         let result = if std::env::args().nth(2).as_deref() == Some("stop") {
-            remote::ssh::service::shutdown_idle().await
+            ssh::service::shutdown_idle().await
         } else {
-            remote::ssh::service::run(commands::remote_host::ask_active_runs).await
+            ssh::service::run(commands::remote_host::ask_active_runs).await
         };
         if let Err(error) = result {
             eprintln!("{error}");
@@ -1606,7 +1606,6 @@ fn relaunch_as_app(no_telemetry: bool) {
             app.env(commands::app::APP_NO_TELEMETRY_ENV, "1");
         }
         app.arg(commands::app::APP_ARG)
-            .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .creation_flags(CREATE_NO_WINDOW)

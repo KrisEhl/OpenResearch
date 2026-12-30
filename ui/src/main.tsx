@@ -1,10 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { AppRoot } from "./AppRoot";
-import { getLocale } from "./paraglide/runtime.js";
-import "./chatWidth";
-import "./overflowTips";
-import "./tailwind.css";
+import { AppRoot } from "@/components/layout/AppRoot";
+import { getLocale } from "@/paraglide/runtime.js";
+import "@/utils/chat/chatWidth";
+import "@/utils/overflowTips";
+import "@/css/tailwind.css";
 
 const locale = getLocale();
 document.documentElement.lang = locale;
@@ -37,7 +37,9 @@ window.addEventListener("drop", (event) => {
   if (!event.defaultPrevented && !acceptsNativeDrop(event)) event.preventDefault();
 });
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) throw new Error("index.html has no #root element");
+createRoot(root).render(
   <StrictMode>
     <AppRoot />
   </StrictMode>,

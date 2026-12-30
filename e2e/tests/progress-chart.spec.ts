@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { RunStep } from '../src/run.ts'
+import { present } from '../src/shape.ts'
 import { expect as baseExpect, send, test } from '../src/test.ts'
 
 const expect = baseExpect.configure({ timeout: 30_000 })
@@ -49,7 +50,7 @@ test('the Progress pane charts each experiment against the best so far', async (
 
   const ticks = chart.locator('svg text').filter({ hasText: /^[1-4]$/ })
   await expect(ticks).toHaveText(['1', '2', '3', '4'])
-  const [two, three] = await Promise.all([1, 2].map(async (index) => (await ticks.nth(index).boundingBox())!))
+  const [two, three] = await Promise.all([1, 2].map(async (index) => present(await ticks.nth(index).boundingBox())))
   await page.mouse.move(two.x - 6, two.y - 80)
   await page.mouse.down()
   await page.mouse.move(three.x + three.width + 6, three.y - 80, { steps: 5 })
@@ -80,7 +81,7 @@ test('the Progress pane charts each experiment against the best so far', async (
   await page.getByRole('button', { name: 'Progress', exact: true }).click()
   await page.getByRole('button', { name: 'Main metric' }).click()
   await page.getByRole('menuitem', { name: 'Val loss' }).click()
-  await expect.poll(async () => (await (await page.request.get(`${orx.url}/api/projects/${project.id}/settings`)).json()).mainMetric).toEqual({ name: 'val_loss', label: 'Val loss', better: 'lower' })
+  await expect.poll(async () => (await orx.call('projects.settings', { id: project.id })).mainMetric).toEqual({ name: 'val_loss', label: 'Val loss', better: 'lower' })
 
   const read = (name: string) => readFileSync(path.join(dir, name), 'utf8').trim()
   writeFileSync(path.join(dir, 'other.xml'), '<signal name="accuracy" better="higher" />\n<signal name="val_loss" label="Val loss" better="lower" />\n<view headline="accuracy val_loss" />\n')

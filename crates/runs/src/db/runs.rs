@@ -651,7 +651,7 @@ impl RunsDb<'_> {
         run_id: &str,
         attempt: u32,
         started_at: Option<i64>,
-        backend_json: impl FnOnce(&StoredRun) -> Result<serde_json::Value>,
+        backend_json: serde_json::Value,
     ) -> Result<bool> {
         use diesel::sqlite::expression::dsl::json_extract_string;
         use schema::runs;
@@ -659,7 +659,6 @@ impl RunsDb<'_> {
         let run = self
             .get_run(run_id)?
             .ok_or_else(|| anyhow!("Run {run_id} not found"))?;
-        let json = backend_json(&run)?;
         let changed = diesel::update(
             runs::table
                 .find(run_id)
@@ -673,7 +672,7 @@ impl RunsDb<'_> {
                 ),
         )
         .set((
-            runs::backend_json.eq(json),
+            runs::backend_json.eq(backend_json),
             runs::status.eq(diesel::dsl::case_when(
                 runs::status.eq("submitting"),
                 "starting".into_sql::<Text>(),

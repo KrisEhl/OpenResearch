@@ -16,7 +16,7 @@ Written 2026-12-28. Ordered by how much each item matters for daily use.
 - **A machine marked unreachable stays that way too long.** On 2026-12-28 an ssh machine that
   answered plain ssh in half a second stayed "unreachable" for almost four hours because the next
   retry was that far away. The retry button fixed it at once. The backoff is upstream's
-  (`crates/remote/src/transport/mod.rs`); the queue should ask for a retry when a run is waiting
+  (`crates/ssh/src/transport/mod.rs`); the queue should ask for a retry when a run is waiting
   on the machine or a run on it is listed as stuck.
 - **A machine that needs "Connect" blocks its queue silently.** The waiting reason says so, but
   nothing asks the user. It should raise a notice like the unreachable complaint does.
@@ -104,7 +104,7 @@ Each of these has code and, at most, a test on a local or fake machine.
 
 - Merge, never rebase, so the commit links in FORK_CHANGES.md stay valid.
 - Upstream touches the same files often: `crates/runs/src/commands/engine.rs`,
-  `ui/src/components/ChatPanel.tsx`, `shipped-prompts/ORX_SYSTEM_PROMPT.md`, the message
+  `ui/src/components/chat/ChatPanel.tsx`, `shipped-prompts/ORX_SYSTEM_PROMPT.md`, the message
   catalogs. Expect conflicts there.
 - An upstream store migration with a number above `9000` would collide with the fork's.
 - Offer upstream the small, general fixes (companion chats, the queued agent switch, the table

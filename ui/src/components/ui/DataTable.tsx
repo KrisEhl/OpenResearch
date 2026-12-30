@@ -12,9 +12,9 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useRef, type ComponentProps, type Key, type ReactNode } from "react";
-import { m } from "../../paraglide/messages.js";
-import { useStored } from "../../stored";
-import { cn } from "./cn";
+import { m } from "@/paraglide/messages.js";
+import { useStored } from "@/utils/stored";
+import { cn } from "@/components/ui/cn";
 
 const COLUMN_MIN_WIDTH = 24;
 const COLUMN_STEP = 16;
@@ -44,12 +44,14 @@ interface Layout {
   sorting: SortingState;
 }
 
+function isWidths(widths: unknown): widths is Record<string, number> {
+  return typeof widths === "object" && widths !== null && Object.values(widths).every((width) => typeof width === "number" && width >= COLUMN_MIN_WIDTH);
+}
+
 function savedLayout(saved: unknown): Layout | null {
   if (typeof saved !== "object" || saved === null) return null;
   const { widths, sorting } = saved as { widths?: unknown; sorting?: unknown };
-  const sizes = typeof widths === "object" && widths !== null && Object.values(widths).every((width) => typeof width === "number" && width >= COLUMN_MIN_WIDTH)
-    ? widths as Record<string, number>
-    : null;
+  const sizes = isWidths(widths) ? widths : null;
   const order = Array.isArray(sorting) && sorting.every((sort: unknown) => typeof sort === "object" && sort !== null && "id" in sort && typeof sort.id === "string" && "desc" in sort && typeof sort.desc === "boolean")
     ? sorting as SortingState
     : [];

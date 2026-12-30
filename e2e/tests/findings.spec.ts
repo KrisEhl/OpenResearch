@@ -51,9 +51,7 @@ Found by: engine coolant warm-up cold start
 `
 
 test('the Findings tab shows the research record and flags a stale summary', async ({ page, project, agent, orx }) => {
-  const listing = await page.request.get(`${orx.url}/api/projects/${project.id}/files`)
-  await expect(listing).toBeOK()
-  const { dir } = await listing.json() as { dir: string }
+  const { dir } = await orx.call('artifacts.list', { id: project.id })
   const write = (text: string, out: string) => [
     `mkdir -p '${dir}'`,
     `cat > '${dir}/research.md' <<'RECORD'\n${text}RECORD`,
@@ -111,9 +109,7 @@ test.afterEach(({ orx }) => {
 test('a chat cannot launch a run until the project has a clean research record', async ({ page, project, agent, runs, orx }) => {
   const settings = path.join(orx.config, 'settings.json')
   writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, 'utf8')), requireResearchRecord: true }))
-  const listing = await page.request.get(`${orx.url}/api/projects/${project.id}/files`)
-  await expect(listing).toBeOK()
-  const { dir } = await listing.json() as { dir: string }
+  const { dir } = await orx.call('artifacts.list', { id: project.id })
   const launch = `orx exp run "$(cat '${dir}/exp.id')" --backend local`
   const attempt = (name: string, before: string[]) => [
     `mkdir -p '${dir}'`,

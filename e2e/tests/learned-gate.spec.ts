@@ -1,13 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { RunStep } from '../src/run.ts'
+import { anything, parse, record } from '../src/shape.ts'
 import { expect as baseExpect, send, test } from '../src/test.ts'
 
 const expect = baseExpect.configure({ timeout: 30_000 })
 
 test.afterEach(({ orx }) => {
   const settings = path.join(orx.config, 'settings.json')
-  const { requireLearnedSince: _, ...rest } = JSON.parse(readFileSync(settings, 'utf8'))
+  const { requireLearnedSince: _, ...rest } = parse(record(anything), readFileSync(settings, 'utf8'))
   writeFileSync(settings, JSON.stringify(rest))
 })
 

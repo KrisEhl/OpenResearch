@@ -36,9 +36,7 @@ If wrong: the saving changes.
 `
 
 test('the record holds duties and decisions and is checked against runs and the queue', async ({ page, project, agent, orx }) => {
-  const listing = await page.request.get(`${orx.url}/api/projects/${project.id}/files`)
-  await expect(listing).toBeOK()
-  const { dir } = await listing.json() as { dir: string }
+  const { dir } = await orx.call('artifacts.list', { id: project.id })
   const write = (text: string, out: string) => [
     `mkdir -p '${dir}'`,
     `cat > '${dir}/research.md' <<'RECORD'\n${text}RECORD`,
@@ -70,9 +68,7 @@ test('the record holds duties and decisions and is checked against runs and the 
 })
 
 test('starting a chat fresh drops the conversation and briefs the agent from what is stored', async ({ page, project, agent, orx }, testInfo) => {
-  const listing = await page.request.get(`${orx.url}/api/projects/${project.id}/files`)
-  await expect(listing).toBeOK()
-  const { dir } = await listing.json() as { dir: string }
+  const { dir } = await orx.call('artifacts.list', { id: project.id })
   agent.script('Write the record, zebra-token.', [
     { run: `mkdir -p '${dir}'\ncat > '${dir}/research.md' <<'RECORD'\n${record('A1', 'Try a second order.')}RECORD` },
     { say: 'Record written.' },

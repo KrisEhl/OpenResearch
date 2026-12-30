@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ::ssh::SshTarget;
 use api::{bad_request, ApiError, Command, Method, StatusCode};
-use remote::ssh::SshTarget;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use system::error::{anyhow, bail, Context, Result};
@@ -206,11 +206,11 @@ impl Runs {
             .iter()
             .map(|rule| format!("--exclude={rule}"))
             .collect();
-        remote::ssh::push_dir(target.as_ref(), &self.data_dir, &under("data"), &rules)
+        ::ssh::push_dir(target.as_ref(), &self.data_dir, &under("data"), &rules)
             .await
             .context("could not copy the data folder")?;
         for (id, path) in &outside {
-            remote::ssh::push_dir(
+            ::ssh::push_dir(
                 target.as_ref(),
                 path,
                 &under(&format!("outside/{id}")),
@@ -231,7 +231,7 @@ impl Runs {
             stage.join("standby.json"),
             serde_json::to_vec_pretty(&manifest)?,
         )?;
-        remote::ssh::push_dir(target.as_ref(), &stage, &under("home"), &[])
+        ::ssh::push_dir(target.as_ref(), &stage, &under("home"), &[])
             .await
             .context("could not copy the store")
     }

@@ -16,7 +16,7 @@ use crate::db::{
     CANCELLED, HELD, OPEN_STATES, STARTED, STARTING, WAITING,
 };
 use crate::runtime::LiveHost;
-use remote::transport::Status;
+use ::ssh::transport::Status;
 
 pub const LOCAL_MACHINE: &str = "local";
 const RECENT_MS: i64 = 24 * 60 * 60 * 1000;

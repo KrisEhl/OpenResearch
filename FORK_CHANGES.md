@@ -2,7 +2,7 @@
 
 What this fork ([KrisEhl/OpenResearch](https://github.com/KrisEhl/OpenResearch)) changes on top of upstream [alphaXiv/OpenResearch](https://github.com/alphaXiv/OpenResearch), newest first. Each entry links the commit that carries it. All of it lives on `main`, which is what the installed app is built from.
 
-Base: upstream `main` at [`86e2724f`](https://github.com/alphaXiv/OpenResearch/commit/86e2724f) (2026-12-24, v0.3.0).
+Base: upstream `main` at [`66a48da9`](https://github.com/alphaXiv/OpenResearch/commit/66a48da9) (2026-12-30, v0.3.0).
 
 ## Running the fork
 
@@ -66,31 +66,31 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 `orx home hand-off ssh:<machine>`, or "Hand off" next to an ssh standby in Settings, Compute: orx makes a last standby copy, the machine takes over from it and this computer stops starting runs. `orx home take-over` on a machine that holds a standby copy does the same after the old home is lost. Paths in the store are rewritten with the data-folder repair upstream already has, and each chat's agent starts a new session from what is stored. Every home has a counter, kept in the store and in `~/.orx/home.json` on the machines it uses; a home that sees a higher one stops starting runs and copies until the user runs `orx home claim`. The target needs this fork's orx: `node scripts/install-fork-remote.mjs <machine>` builds and installs it. Agent sign-ins and keys are never copied. Runs still going on the old home's own computer block a hand-off.
 
-Files: `crates/runs/src/commands/home.rs`, `crates/orx/src/commands/home.rs`, `crates/chats/src/switch.rs`, `crates/remote/src/ssh.rs`, `scripts/install-fork-remote.mjs`, `ui/src/components/machines/Standbys.tsx`, `e2e/tests/standby.spec.ts`.
+Files: `crates/runs/src/commands/home.rs`, `crates/orx/src/commands/home.rs`, `crates/chats/src/switch.rs`, `crates/ssh/src/lib.rs`, `scripts/install-fork-remote.mjs`, `ui/src/components/settings/Standbys.tsx`, `e2e/tests/standby.spec.ts`.
 
 ### Standby copies of the store and data folder
 
 `orx standby add ssh:<machine>` or a folder, also under Settings, Compute. Every 10 minutes orx copies a snapshot of the store, `settings.json`, the data folder and project folders outside it (without what their `.gitignore` leaves out). Only the user sets it; an agent is refused. Needs `rsync` on both sides.
 
-Files: `crates/runs/src/commands/standby.rs`, `crates/orx/src/commands/standby.rs`, `ui/src/components/machines/Standbys.tsx`, `e2e/tests/standby.spec.ts`.
+Files: `crates/runs/src/commands/standby.rs`, `crates/orx/src/commands/standby.rs`, `ui/src/components/settings/Standbys.tsx`, `e2e/tests/standby.spec.ts`.
 
 ### A chat starts fresh from the research record
 
 `/fresh` in a chat, or the button in a swarm member's chat header: the agent gets one turn to bring `research.md` up to date and write a handoff note, then the chat continues in a new agent session told to read the record, the note, the queue and its runs. `/fresh-now` skips the first turn. The chat keeps its id, its runs and its place in a swarm.
 
-Files: `crates/chats/src/fresh.rs`, `crates/chats/src/switch.rs`, `crates/chats/src/handoff.rs`, `ui/src/components/ChatPanel.tsx`, `ui/src/components/chat/Message.tsx`, `e2e/tests/fresh.spec.ts`.
+Files: `crates/chats/src/fresh.rs`, `crates/chats/src/switch.rs`, `crates/chats/src/handoff.rs`, `ui/src/components/chat/ChatPanel.tsx`, `ui/src/components/chat/Message.tsx`, `e2e/tests/fresh.spec.ts`.
 
 ### The record holds duties and decisions and is checked against runs
 
 `research.md` gains `## Duties`, `## Decisions` and `## Runs not used`, shown in the Findings tab. `orx research check` and the launch refusal now also read the store: a finding that rests on an unknown run and a `Q<n>` under Next that is not in the queue are problems; a finished experiment no finding rests on is a note.
 
-Files: `crates/projects/src/research.rs`, `crates/runs/src/commands/record.rs`, `ui/src/components/FindingsTab.tsx`, `shipped-prompts/skills/orx-research-record/SKILL.md`, `e2e/tests/fresh.spec.ts`.
+Files: `crates/projects/src/research.rs`, `crates/runs/src/commands/record.rs`, `ui/src/components/files/FindingsTab.tsx`, `shipped-prompts/skills/orx-research-record/SKILL.md`, `e2e/tests/fresh.spec.ts`.
 
 ### Checkpoints, stuck runs and restart by the user only
 
 Every queued run gets `ORX_ATTEMPT` and `ORX_CHECKPOINT_DIR`, a folder that outlives the run; `orx exp run --resumable` says the run continues from it, and for an ssh machine the folder is copied home every 10 minutes. A run whose machine is unreachable for 10 minutes, lost or held is listed as stuck in the chat's runs list and its chat is told once; a run with no log output for 15 minutes is listed as quiet. orx never restarts a run. The user does, with "Restart on <machine>" or `orx queue restart`; an agent is refused.
 
-Files: `crates/runs/src/commands/durable.rs`, `crates/runs/src/env.rs`, `crates/compute/src/adapters/ssh.rs`, `ui/src/components/run/QueuedRuns.tsx`, `shipped-prompts/skills/orx-experiment-runs/references/resumable.md`, `e2e/tests/queue.spec.ts`.
+Files: `crates/runs/src/commands/durable.rs`, `crates/runs/src/env.rs`, `crates/compute/src/adapters/ssh.rs`, `ui/src/components/runs/QueuedRuns.tsx`, `shipped-prompts/skills/orx-experiment-runs/references/resumable.md`, `e2e/tests/queue.spec.ts`.
 
 ### Runs go to any machine with room and stop when hours end
 
@@ -98,19 +98,19 @@ Files: `crates/runs/src/commands/durable.rs`, `crates/runs/src/env.rs`, `crates/
 
 A machine with hours has a switch "Stop runs at the end", off by default. On, orx stops every run on that machine once its hours are over, after one more copy of a resumable run's checkpoints. The run shows with the stuck runs as stopped, its chat is told, and only the user restarts it; a restart on the same machine waits for its hours. Migration `9002` adds `machines.stop_at_end` and `run_queue.stopped_for`.
 
-Files: `crates/runs/src/commands/queue.rs` (`fits`, `placed_text`), `crates/runs/src/commands/durable.rs` (`stop_at_hours_end`), `crates/store/migrations/9002_fork_stop_at_end/`, `crates/compute/src/backend.rs`, `ui/src/components/machines/RunMachines.tsx`, `e2e/tests/queue.spec.ts`.
+Files: `crates/runs/src/commands/queue.rs` (`fits`, `placed_text`), `crates/runs/src/commands/durable.rs` (`stop_at_hours_end`), `crates/store/migrations/9002_fork_stop_at_end/`, `crates/compute/src/backend.rs`, `ui/src/components/settings/RunMachines.tsx`, `e2e/tests/queue.spec.ts`.
 
 ### Runs queue for cores and GPUs per machine
 
 With `queueRuns: true` in settings, `orx exp run` queues a run that cannot start and orx starts it when its machine has the cores and GPUs it asked for (`--cpus`, `--gpus`), in order, with `--after`, `--after-ok` and `--priority`. `orx queue` lists and changes the queue. Settings, Compute, "Room for runs" sets per machine the cores and GPUs orx may use, the hours it is on and a start switch. Off, a run that cannot start is refused as before; cores, GPUs and hours apply either way. The store gains the tables `run_queue`, `machines`, `scheduler_events`, `standbys` and `home_state` in migration `9001`, and a copy is kept as `store.db.before-fork` before it first runs.
 
-Files: `crates/runs/src/commands/queue.rs`, `crates/runs/src/db/queue.rs`, `crates/store/migrations/9001_fork_run_queue/`, `crates/orx/src/commands/queue.rs`, `ui/src/components/machines/RunMachines.tsx`, `ui/src/components/run/QueuedRuns.tsx`, `e2e/tests/queue.spec.ts`.
+Files: `crates/runs/src/commands/queue.rs`, `crates/runs/src/db/queue.rs`, `crates/store/migrations/9001_fork_run_queue/`, `crates/orx/src/commands/queue.rs`, `ui/src/components/settings/RunMachines.tsx`, `ui/src/components/runs/QueuedRuns.tsx`, `e2e/tests/queue.spec.ts`.
 
 ### Cost tab shows where agent work goes
 
 A per-project tab (Cmd+Shift+K) built only from what orx already stores: turns, failures, retries, time and tokens (in, cached, not cached, out) by who started the turn, by chat and by model; the turns spent keeping the research record, starting or stopping research between messages, or hitting a refused launch; tool calls and `orx` commands with their timing; and the latest failures with their error text. Agents supply nothing and nothing leaves the machine. The tab's open state lives in localStorage, because the saved tab kinds are a shipped contract.
 
-Files: `crates/orx/src/commands/up/cost.rs`, `crates/turns/src/db/cost.rs`, `ui/src/components/CostTab.tsx`, `ui/src/api.ts`, `ui/src/workspaceState.ts`, `ui/src/workspaceTabs.ts`, `e2e/tests/findings.spec.ts`.
+Files: `crates/orx/src/commands/up/cost.rs`, `crates/turns/src/db/cost.rs`, `ui/src/components/runs/CostTab.tsx`, `ui/src/api/api.ts`, `ui/src/utils/workspaceState.ts`, `ui/src/utils/workspaceTabs.ts`, `e2e/tests/findings.spec.ts`.
 
 ### orx logs every command, retry and tool time
 
@@ -128,7 +128,7 @@ Files: `crates/projects/src/research.rs`, `crates/runs/src/commands/engine.rs`, 
 
 Agents keep `research.md` at the top of a project's artifacts in a fixed format: goal, what we are doing, where we stand, results, questions for the user, assumptions, findings with what they rest on and what they replaced, next steps, sources and search terms. The Findings tab (Cmd+Shift+D) shows it, flags what is missing or out of date, and lets the user answer a waiting question, which is sent to the open chat. `RESEARCH_VIEW_REQUIREMENTS.md` has the reasoning and what is not built.
 
-Files: `crates/projects/src/research.rs`, `crates/projects/src/routes/research.rs`, `ui/src/components/FindingsTab.tsx`, `shipped-prompts/skills/orx-research-record/SKILL.md`, `shipped-prompts/ORX_SYSTEM_PROMPT.md`, `e2e/tests/findings.spec.ts`.
+Files: `crates/projects/src/research.rs`, `crates/runs/src/commands/record.rs`, `ui/src/components/files/FindingsTab.tsx`, `shipped-prompts/skills/orx-research-record/SKILL.md`, `shipped-prompts/ORX_SYSTEM_PROMPT.md`, `e2e/tests/findings.spec.ts`.
 
 ### Merged upstream v0.3.0
 
@@ -138,43 +138,43 @@ Upstream `main` up to `86e2724f`, which moved the CLI from `src/` to `crates/orx
 
 The Progress list, the tables in a run's report and the CSV viewer share one table: click a column name to sort (again to reverse, a third time for the original order), drag a column's edge to resize it, double-click the edge to reset. Sort and widths are remembered per table on this machine. A cell whose text is cut off shows it in full on hover. The two-row strip preview of a run table has neither.
 
-Files: `ui/src/components/ui/DataTable.tsx`, `ui/src/stored.ts`, `ui/src/overflowTips.ts`, `ui/src/components/ExperimentsClimb.tsx`, `ui/src/components/run/blocks/Table.tsx`, `ui/src/components/CsvTable.tsx`, `e2e/tests/run-monitor.spec.ts`, `e2e/tests/progress-chart.spec.ts`.
+Files: `ui/src/components/ui/DataTable.tsx`, `ui/src/utils/stored.ts`, `ui/src/utils/overflowTips.ts`, `ui/src/components/runs/ExperimentsClimb.tsx`, `ui/src/components/runs/blocks/Table.tsx`, `ui/src/components/files/CsvTable.tsx`, `e2e/tests/run-monitor.spec.ts`, `e2e/tests/progress-chart.spec.ts`.
 
 ### Progress chart zooms by value and remembers its view
 
 Dragging up or down on the Progress chart zooms the value axis, as dragging sideways zooms the experiment axis. Cmd+Z undoes the last zoom. The zoom and the Experiment or Time choice are remembered on this machine.
 
-Files: `ui/src/components/ExperimentsClimb.tsx`.
+Files: `ui/src/components/runs/ExperimentsClimb.tsx`.
 
 ### Side panel tabs can be reordered
 
 Drag a tab in the side panel to move it, or press Cmd+Option+Shift+Left/Right on a focused tab. The order is saved with the chat's workspace. A file tab opened as a preview stays first.
 
-Files: `ui/src/App.tsx`, `ui/src/workspaceTabs.ts`.
+Files: `ui/src/components/layout/App.tsx`, `ui/src/utils/workspaceTabs.ts`.
 
 ### Shortcut steps through working chats and the inbox
 
 Cmd+Option+Down and Up open the next and previous chat in the sidebar: the working chats first, then the inbox. With chats grouped by project, or a project filter on, it follows the listed order. Both are in the app menu. Cmd+Option+Left/Right still switch side panel tabs.
 
-Files: `ui/src/hotkeys.ts`, `ui/src/appMenu.ts`, `ui/src/components/Shell.tsx`, `e2e/tests/working-chats.spec.ts`.
+Files: `ui/src/utils/hotkeys.ts`, `ui/src/utils/appMenu.ts`, `ui/src/components/sidebar/Shell.tsx`, `e2e/tests/working-chats.spec.ts`.
 
 ### A project can name its main metric
 
 The Progress chart drew whichever headline most experiments shared. A menu on the chart title now picks the project's main metric from the headlines its runs report; it is saved as `mainMetric` in the project's settings. The chart and list then use it, and `orx exp run` refuses an experiment whose view does not lead with that signal, naming the lines to add. Off until a metric is picked. A child experiment inherits its parent's view.
 
-Files: `crates/runs/src/main_metric.rs`, `crates/runs/src/commands/engine.rs`, `crates/projects/src/db/projects.rs`, `crates/projects/src/routes/settings.rs`, `ui/src/components/MainMetricMenu.tsx`, `ui/src/components/ExperimentsClimb.tsx`, `ui/src/App.tsx`, `shipped-prompts/skills/orx-experiment-runs/references/view.md`, `e2e/tests/progress-chart.spec.ts`.
+Files: `crates/runs/src/main_metric.rs`, `crates/runs/src/commands/engine.rs`, `crates/projects/src/db/projects.rs`, `crates/projects/src/routes/settings.rs`, `ui/src/components/runs/MainMetricMenu.tsx`, `ui/src/components/runs/ExperimentsClimb.tsx`, `ui/src/components/layout/App.tsx`, `shipped-prompts/skills/orx-experiment-runs/references/view.md`, `e2e/tests/progress-chart.spec.ts`.
 
 ### Progress tab lists every experiment
 
 The list under the chart is one table, newest first, with a Status column in place of the Improvements and No result tabs. A handle resizes the list against the chart, column edges resize the columns, and a long metric label is shortened in the header with the full text on hover.
 
-Files: `ui/src/components/ExperimentsClimb.tsx`, `e2e/tests/progress-chart.spec.ts`.
+Files: `ui/src/components/runs/ExperimentsClimb.tsx`, `e2e/tests/progress-chart.spec.ts`.
 
 ### Side panel hides, Settings closes
 
 The side panel's button says "Hide panel" and a "Show panel" button brings the last tab back; closing a tab selects its neighbour. Settings has a close button and leaves on Escape. The usage popovers are wider.
 
-Files: `ui/src/App.tsx`, `ui/src/components/WorkspaceTools.tsx`, `ui/src/components/SettingsPage.tsx`, `ui/src/components/ChatPanel.tsx`, `ui/src/components/UsageMenu.tsx`, `ui/src/components/StatusStrip.tsx`.
+Files: `ui/src/components/layout/App.tsx`, `ui/src/components/layout/WorkspaceTools.tsx`, `ui/src/components/settings/SettingsPage.tsx`, `ui/src/components/chat/ChatPanel.tsx`, `ui/src/components/chat/UsageMenu.tsx`, `ui/src/components/sidebar/StatusStrip.tsx`.
 
 ### A run can require a Learned line on earlier experiments
 
@@ -186,13 +186,13 @@ Files: `crates/runs/src/learned.rs`, `crates/runs/src/commands/engine.rs`, `crat
 
 Every model row in the model picker (swarm roster, chat composer, everywhere the picker appears) shows "N% left" for the agent that row would pick, and each agent icon's tooltip shows that agent's own figure, so a model with usage remaining is easy to find. It reads the same plan data as the Usage panel. Plan-wide windows apply to every model. Per-model windows, such as Antigravity's "Gemini" and "Claude and GPT" or Claude's "Fable", apply to the models whose names match. The lowest applicable window counts. The figure is coloured once it is low and shows the reset time on hover.
 
-Files: `ui/src/components/Usage.tsx` (`modelWindow`), `ui/src/components/ModelPicker.tsx`, `ui/src/components/ModelList.tsx`.
+Files: `ui/src/components/settings/Usage.tsx` (`modelWindow`), `ui/src/components/chat/ModelPicker.tsx`, `ui/src/components/chat/ModelList.tsx`.
 
 ### Companion chats rejoin the sidebar once their swarm ends
 
 A swarm's companion chat was hidden from Inbox and Working for good, even after the swarm completed or stopped. It is now hidden only while its swarm is running or paused, and the sidebar refreshes when a swarm's status changes.
 
-Files: `crates/chats/src/db/swarm.rs` (`ACTIVE_SWARM`), `crates/chats/src/db/tables.rs`, `crates/chats/src/commands/mod.rs`, `crates/orx/src/commands/up/sidebar.rs`, `ui/src/components/Shell.tsx`.
+Files: `crates/chats/src/db/swarm.rs` (`ACTIVE_SWARM`), `crates/chats/src/db/tables.rs`, `crates/chats/src/commands/mod.rs`, `crates/orx/src/commands/up/sidebar.rs`, `ui/src/components/sidebar/Shell.tsx`.
 
 ### Queued agent switch no longer waits on the usage limit it escapes
 
@@ -210,4 +210,4 @@ Upstream shipped the same feature in v0.3.0 ([#1521](https://github.com/alphaXiv
 
 `orx-host` starts SSH runs with `--keep-awake`, as local runs already were, so a remote doesn't idle-sleep in the middle of a run.
 
-Files: `crates/orx-host/src/server.rs`.
+Files: `crates/supervisor/src/serve/mod.rs`.

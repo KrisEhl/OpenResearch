@@ -144,7 +144,7 @@ async fn take_over(from: Option<PathBuf>, replace: bool) -> Result<()> {
         .map(|rule| format!("--exclude={rule}"))
         .chain(["--exclude=/moved/".to_string()])
         .collect();
-    remote::ssh::push_dir(None, &from.join("data"), &data.to_string_lossy(), &rules)
+    ::ssh::push_dir(None, &from.join("data"), &data.to_string_lossy(), &rules)
         .await
         .context("Could not put the data folder in place")?;
     std::fs::copy(from.join("home").join("store.db"), &store)
@@ -156,7 +156,7 @@ async fn take_over(from: Option<PathBuf>, replace: bool) -> Result<()> {
             continue;
         }
         let new = data.join("moved").join(id);
-        remote::ssh::push_dir(None, &copy, &new.to_string_lossy(), &[])
+        ::ssh::push_dir(None, &copy, &new.to_string_lossy(), &[])
             .await
             .with_context(|| format!("Could not put {} in place", old.display()))?;
         if *old != new {

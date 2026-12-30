@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const alias = process.argv[2]
+/** @type {(command: string, args: string[], options?: import('node:child_process').SpawnSyncOptions) => import('node:child_process').SpawnSyncReturns<string | Buffer>} */
 const run = (command, args, options = {}) => {
   const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', ...options })
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed`)
@@ -23,8 +24,8 @@ try {
   run('ssh', [alias, 'mkdir -p ~/.local/bin'])
   run('rsync', ['-a', join(root, 'target', target, 'release/orx'), `${alias}:.local/bin/orx.new`])
   run('ssh', [alias, 'chmod +x ~/.local/bin/orx.new && mv ~/.local/bin/orx.new ~/.local/bin/orx && ~/.local/bin/orx --no-telemetry version'])
-  console.log(`orx from this checkout is installed on ${alias} at ~/.local/bin/orx`)
+  console.info(`orx from this checkout is installed on ${alias} at ~/.local/bin/orx`)
 } catch (error) {
-  console.error(error.message)
+  console.error(error instanceof Error ? error.message : error)
   process.exitCode = 1
 }

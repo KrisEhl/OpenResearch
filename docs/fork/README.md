@@ -13,7 +13,7 @@ What this fork adds to OpenResearch, how to use it, and what is left to do. Writ
 
 ## State on 2026-12-28
 
-- **Base:** upstream `main` at `86e2724f` (v0.3.0), merged on 2026-12-24.
+- **Base:** upstream `main` at `66a48da9` (v0.3.0), merged on 2026-12-30.
 - **Branch:** the work since 2026-12-21 is on `feat/findings-tab`. `main` and the GitHub fork are
   still at `e9e82464`, so none of it is pushed. FORK_CHANGES.md says everything lives on `main`;
   that holds again once `main` is fast-forwarded.
