@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "Experiment {number}",
   "experiments_climb_baseline": "Baseline",
   "experiments_climb_new_best": "New best, {delta} better",
+  "experiments_climb_own_gain": "Gained {gain} itself",
   "experiments_climb_vs_best": "Best then: {best}",
   "experiments_climb_running": "Running",
   "experiments_climb_outside_zoom": "Outside zoom",

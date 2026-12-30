@@ -10,6 +10,12 @@
   `better` and list it first in `headline`, or `orx exp run` refuses the
   launch and names the lines to add. The run's own measure comes second. A run
   that improves nothing reports the main metric unchanged.
+- **Say what the run itself gained on a shared total.** When the main metric
+  is a total that other runs and merges also move, declare a second signal
+  with `gain-of`, such as `<signal name="store_gain" gain-of="store_total" />`,
+  and report how much this run alone improved it, as a positive number. The
+  Progress tab then credits each experiment with the sum over its runs instead
+  of with whatever else changed in the meantime.
 - **Declare `better`** on every measure with a direction: without it there is
   no comparison with the parent.
 - **One name, one series, the whole run.** A later stage measuring the same
@@ -27,7 +33,7 @@ orx exp view set <expId> --file view.xml
 
 | Element | Attributes |
 | --- | --- |
-| `signal` | `name`, `label`, `unit`, `digits` (0–12), `better="lower\|higher"`, `smooth` (above 0, at most 1; noisy curves only), `as="duration\|compact"`, `scale` (a factor, `100` for percent), `sign="true"`, `pick="latest\|best"` (`best` needs `better`), `vs`, `labels='{"1":"valid","0":"invalid"}'` |
+| `signal` | `name`, `label`, `unit`, `digits` (0–12), `better="lower\|higher"`, `smooth` (above 0, at most 1; noisy curves only), `as="duration\|compact"`, `scale` (a factor, `100` for percent), `sign="true"`, `pick="latest\|best"` (`best` needs `better`), `vs`, `gain-of="signal"`, `labels='{"1":"valid","0":"invalid"}'` |
 | `view` | `headline="a b"`: the first with a number is shown; a signal that went wrong (not finite, or zero where the parent's is not) leads instead, wherever it is listed |
 | `chart` | `y="a b"`, `ghost="parent\|false"` (default `parent`), `x-range="run\|parent"`, `x-scale="log"`, `y-scale="log"`, `mark="line\|points\|bars"`; with `from="table"`, `x`/`y` are its columns, `by="column"` draws a series per value, and `<series x= y= label= ghost=/>` children give each series its own columns |
 | `stats` | `of="a b"`, `vs` |

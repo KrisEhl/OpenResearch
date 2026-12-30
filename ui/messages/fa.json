@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "آزمایش {number}",
   "experiments_climb_baseline": "مبنا",
   "experiments_climb_new_best": "بهترین جدید، {delta} بهتر",
+  "experiments_climb_own_gain": "خودش {gain} به دست آورد",
   "experiments_climb_vs_best": "بهترین در آن زمان: {best}",
   "experiments_climb_running": "در حال اجرا",
   "experiments_climb_outside_zoom": "بیرون از بزرگ‌نمایی",

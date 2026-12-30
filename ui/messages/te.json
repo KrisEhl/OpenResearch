@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "ప్రయోగం {number}",
   "experiments_climb_baseline": "బేస్‌లైన్",
   "experiments_climb_new_best": "కొత్త ఉత్తమం, {delta} మెరుగు",
+  "experiments_climb_own_gain": "స్వయంగా సాధించినది: {gain}",
   "experiments_climb_vs_best": "అప్పటి ఉత్తమం: {best}",
   "experiments_climb_running": "నడుస్తోంది",
   "experiments_climb_outside_zoom": "జూమ్ వెలుపల",

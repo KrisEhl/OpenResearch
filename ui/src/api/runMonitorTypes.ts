@@ -41,6 +41,7 @@ export interface SignalSpec {
   pick?: "latest" | "best";
   labels?: Record<string, string>;
   vs?: VersusBy;
+  "gain-of"?: string;
 }
 
 export interface ChartSeries {

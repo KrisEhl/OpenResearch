@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "Experimento {number}",
   "experiments_climb_baseline": "Referencia",
   "experiments_climb_new_best": "Nuevo mejor, {delta} mejor",
+  "experiments_climb_own_gain": "Ganó {gain} por sí mismo",
   "experiments_climb_vs_best": "Mejor entonces: {best}",
   "experiments_climb_running": "En curso",
   "experiments_climb_outside_zoom": "Fuera del zoom",

@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "التجربة {number}",
   "experiments_climb_baseline": "خط الأساس",
   "experiments_climb_new_best": "أفضل جديد، أفضل بمقدار {delta}",
+  "experiments_climb_own_gain": "كسبت بنفسها {gain}",
   "experiments_climb_vs_best": "الأفضل حينها: {best}",
   "experiments_climb_running": "قيد التشغيل",
   "experiments_climb_outside_zoom": "خارج التكبير",

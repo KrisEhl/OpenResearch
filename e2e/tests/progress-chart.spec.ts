@@ -108,3 +108,38 @@ test('the Progress pane charts each experiment against the best so far', async (
   expect(read('again.code')).toBe('0')
   await expect(list.getByRole('row', { name: /Deeper stack/ })).toContainText('Kept')
 })
+
+test('the Progress list credits each experiment with the gain its own runs report', async ({ page, project, agent, runs, orx }) => {
+  test.slow()
+  const dir = path.join(orx.root, `gain-${project.id}`)
+  mkdirSync(dir)
+  writeFileSync(path.join(dir, 'view.xml'), '<signal name="total" label="Store total" digits="0" better="lower" />\n<signal name="own" gain-of="total" digits="0" />\n<view headline="total">\n  <stats of="total own" />\n</view>\n')
+  writeFileSync(path.join(dir, 'bad.xml'), '<signal name="total" better="lower" />\n<signal name="own" gain-of="missing" />\n<view headline="total" />\n')
+  const experiments: [string, string, RunStep[]][] = [
+    ['Own search', 'marker search', [{ log: 'marker search' }, { orx: { step: 1, of: 1, m: { total: 900, own: 4 } } }]],
+    ['Late reader', 'marker reader', [{ log: 'marker reader' }, { orx: { step: 1, of: 1, m: { total: 700, own: 0 } } }]],
+  ]
+  await project.open(page)
+  for (const [title, marker, steps] of experiments) {
+    agent.script(`Run ${title}.`, [{ run: [
+      `id=$(orx create-experiment ${project.id} --title '${title}' --run-command '${runs.script(steps)}' | sed -n 's/^ *id: *//p')`,
+      `orx exp view set "$id" --file ${dir}/bad.xml > ${dir}/bad.out 2>&1`,
+      `orx exp view set "$id" --file ${dir}/view.xml`,
+      'orx exp run "$id" --backend local',
+    ].join('\n') }, { say: `${title} started.` }])
+    agent.script(marker, [{ say: `${title} reported.` }])
+    await send(page, `Run ${title}.`)
+    await expect(page.getByText(`${title} reported.`, { exact: true })).toBeVisible({ timeout: 40_000 })
+  }
+  expect(readFileSync(path.join(dir, 'bad.out'), 'utf8')).toContain('gain-of="missing" must name another signal this view declares')
+
+  await page.getByRole('button', { name: 'New tab' }).click()
+  await page.getByRole('menuitem', { name: 'Progress' }).click()
+  const list = page.getByRole('table', { name: 'Experiments shown' })
+  const search = list.getByRole('row', { name: /Own search/ })
+  await expect(search).toContainText('Kept')
+  await expect(search).toContainText('−4')
+  const reader = list.getByRole('row', { name: /Late reader/ })
+  await expect(reader).toContainText('Discarded')
+  await expect(reader).toContainText('700')
+})

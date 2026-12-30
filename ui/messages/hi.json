@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "प्रयोग {number}",
   "experiments_climb_baseline": "बेसलाइन",
   "experiments_climb_new_best": "नया सर्वश्रेष्ठ, {delta} बेहतर",
+  "experiments_climb_own_gain": "खुद {gain} हासिल किया",
   "experiments_climb_vs_best": "तब का सर्वश्रेष्ठ: {best}",
   "experiments_climb_running": "चल रहा है",
   "experiments_climb_outside_zoom": "ज़ूम के बाहर",

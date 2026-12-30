@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "Эксперимент {number}",
   "experiments_climb_baseline": "Базовый",
   "experiments_climb_new_best": "Новый лучший, лучше на {delta}",
+  "experiments_climb_own_gain": "Собственный выигрыш: {gain}",
   "experiments_climb_vs_best": "Лучший на тот момент: {best}",
   "experiments_climb_running": "Выполняется",
   "experiments_climb_outside_zoom": "Вне масштаба",

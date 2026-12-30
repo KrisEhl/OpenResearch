@@ -36,6 +36,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
+| 2026-12-30 | Progress credits an experiment with the gain its own runs report | uncommitted |
 | 2026-12-30 | A chat whose swarm ended reads the board of the swarm running now | [`ee7ce312`](https://github.com/KrisEhl/OpenResearch/commit/ee7ce312) |
 | 2026-12-30 | Merged upstream main at `66a48da9` | [`08738fcc`](https://github.com/KrisEhl/OpenResearch/commit/08738fcc) |
 | 2026-12-27 | The home moves to another machine | [`ac50c08f`](https://github.com/KrisEhl/OpenResearch/commit/ac50c08f) |
@@ -63,6 +64,12 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 | 2026-12-19 | Queued agent switch no longer waits on the usage limit it escapes | [`161a1533`](https://github.com/KrisEhl/OpenResearch/commit/161a1533) |
 | 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
 | 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
+
+### Progress credits an experiment with the gain its own runs report
+
+On a main metric that is a shared total, the Progress list compared each experiment's latest total with the best before it, so an experiment that won something read "Discarded" once the total had moved on, and one that won nothing took credit for what others merged. A view can now mark a signal with `gain-of="<main metric>"`: the run reports how much it improved the total itself. The Progress tab finds that signal without any setting, sums it over an experiment's runs, and uses it for the Gain column, the Kept or Discarded status, the dots and the hover card. Experiments with no such report keep the old comparison. The agents' view guide tells them when to declare it.
+
+Files: `crates/runs/src/view.rs` (`gain-of`), `shipped-prompts/skills/orx-experiment-runs/references/view.md`, `ui/src/components/runs/ExperimentsClimb.tsx` (`ownGain`, `won`, `delta`), `ui/src/api/runMonitorTypes.ts`, `ui/messages/*.json` (`experiments_climb_own_gain`), `e2e/tests/progress-chart.spec.ts`.
 
 ### A chat whose swarm ended reads the board of the swarm running now
 

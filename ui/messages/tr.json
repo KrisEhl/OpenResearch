@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "Deney {number}",
   "experiments_climb_baseline": "Temel",
   "experiments_climb_new_best": "Yeni en iyi, {delta} daha iyi",
+  "experiments_climb_own_gain": "Kendi kazancı: {gain}",
   "experiments_climb_vs_best": "O zamanki en iyi: {best}",
   "experiments_climb_running": "Çalışıyor",
   "experiments_climb_outside_zoom": "Yakınlaştırma dışında",

@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "Thí nghiệm {number}",
   "experiments_climb_baseline": "Mốc cơ sở",
   "experiments_climb_new_best": "Tốt nhất mới, tốt hơn {delta}",
+  "experiments_climb_own_gain": "Tự cải thiện {gain}",
   "experiments_climb_vs_best": "Tốt nhất lúc đó: {best}",
   "experiments_climb_running": "Đang chạy",
   "experiments_climb_outside_zoom": "Ngoài vùng thu phóng",

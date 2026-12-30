@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "실험 {number}",
   "experiments_climb_baseline": "기준선",
   "experiments_climb_new_best": "새 최고, {delta} 향상",
+  "experiments_climb_own_gain": "자체 개선: {gain}",
   "experiments_climb_vs_best": "당시 최고: {best}",
   "experiments_climb_running": "실행 중",
   "experiments_climb_outside_zoom": "확대 범위 밖",

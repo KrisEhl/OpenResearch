@@ -14,8 +14,9 @@ const MAX_DEPTH: usize = 4;
 const MAX_TEXT: usize = 2048;
 const CELLS_WINDOW: usize = 256;
 
-const SIGNAL: [&str; 11] = [
+const SIGNAL: [&str; 12] = [
     "name", "label", "unit", "digits", "better", "smooth", "as", "scale", "sign", "pick", "vs",
+    "gain-of",
 ];
 const LABELS: &str = "labels";
 const BLOCK: [&str; 2] = ["phase", "title"];
@@ -467,6 +468,7 @@ impl Parser<'_> {
                 "sign" => json!(self.choice(attribute, &["true", "false"])? == "true"),
                 "pick" => json!(self.choice(attribute, &["latest", "best"])?),
                 "vs" => json!(self.choice(attribute, &VS)?),
+                "gain-of" => json!(self.name(attribute)?),
                 _ => Value::Object(self.object(attribute)?),
             };
             spec.insert(key.into(), value);
@@ -966,6 +968,17 @@ pub(crate) fn compile(markup: &str) -> Result<Compiled, Problem> {
                     format!("<{other}> goes inside <view>; only <signal> and <view> stand alone"),
                 ))
             }
+        }
+    }
+    for node in top.iter().filter(|node| node.has_tag_name("signal")) {
+        let Some(of) = node.attribute("gain-of").map(str::trim) else {
+            continue;
+        };
+        if node.attribute("name").map(str::trim) == Some(of) || !signals.contains_key(of) {
+            return Err(parser.problem(
+                *node,
+                format!("gain-of=\"{of}\" must name another signal this view declares"),
+            ));
         }
     }
     let Some(view) = view else {

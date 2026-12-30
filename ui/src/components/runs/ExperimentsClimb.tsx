@@ -30,11 +30,14 @@ interface Reading {
   rerun: boolean;
   tentative: boolean;
   at: number;
+  ownGain: number | null;
 }
 
 interface Measured extends Reading {
   kept: boolean;
   bestBefore: number | null;
+  won: boolean;
+  delta: number | null;
 }
 
 interface Missing {
@@ -145,6 +148,15 @@ export function measureClimb(experiments: LocalExperiment[], runs: Run[], metric
   if (!found || !better || found.labels) return null;
   const spec = { ...found, better };
 
+  const gainSignal = ordered.flatMap(({ runs: own }) => own).flatMap((run) => Object.entries(run.monitor?.signals ?? {})).find(([, signal]) => signal["gain-of"] === name)?.[0];
+  const ownGainOf = (own: Run[]) => {
+    const gains = own.flatMap((run) => {
+      const gain = gainSignal === undefined ? null : run.monitor?.bindings[gainSignal];
+      return typeof gain === "number" && Number.isFinite(gain) ? [gain] : [];
+    });
+    return gains.length === 0 ? null : gains.reduce((sum, gain) => sum + gain, 0);
+  };
+
   let label = name;
   const readings: Reading[] = [];
   const missing: Missing[] = [];
@@ -168,6 +180,7 @@ export function measureClimb(experiments: LocalExperiment[], runs: Run[], metric
       rerun: !live && !!newest && runActive(newest.status),
       tentative: !live && run.monitor?.availability?.state === "rebuilding",
       at: run.endedAt ?? run.updatedAt,
+      ownGain: ownGainOf(own),
     });
   });
   if (readings.length === 0) return null;
@@ -193,7 +206,9 @@ function climb(readings: Reading[], better: Better): Measured[] {
   let best: number | null = null;
   return [...readings].sort((a, b) => a.ordinal - b.ordinal).map((point) => {
     const kept = point.run.status === "done" && (best === null || (better === "lower" ? point.value < best : point.value > best));
-    const measured = { ...point, kept, bestBefore: best };
+    const own = point.ownGain;
+    const delta = own !== null ? (better === "lower" ? -own : own) : best === null ? null : point.value - best;
+    const measured = { ...point, kept, bestBefore: best, won: own === null ? kept : own > 0 && !point.live, delta };
     if (kept) best = point.value;
     return measured;
   });
@@ -257,7 +272,7 @@ export function ExperimentsClimb({
   const unsigned = { ...spec, sign: undefined };
   const signed = (value: number) => `${value < 0 ? "−" : "+"}${plain(unsigned, Math.abs(value))}`;
   const sinceBaseline = (value: number) => (baseline && baseline.value !== 0 ? (value - baseline.value) / Math.abs(baseline.value) : null);
-  const gain = (point: Measured) => (point.bestBefore === null ? null : point.value - point.bestBefore);
+  const gain = (point: Measured) => point.delta;
   const hover = (point: Measured) => (on: boolean) => setHoverId(on ? point.experiment.id : null);
   const focus = (point: Measured) => (on: boolean) => setFocusId(on ? point.experiment.id : null);
 
@@ -265,7 +280,7 @@ export function ExperimentsClimb({
   const to = Math.min(Math.max(range.to ?? total, from), total);
   const { since, until } = range;
   const shown = points.filter((point) => point.ordinal >= from && point.ordinal <= to && (since === null || until === null || (point.at >= since && point.at <= until)));
-  const shownKept = shown.filter((point) => point.kept);
+  const shownWon = shown.filter((point) => point.won);
   const before = kept.filter((point) => point.ordinal < from || (since !== null && point.ordinal <= to && point.at < since)).at(-1);
   const scaled = shown.length > 0 ? shown : points;
   const innerHeight = Math.max(0, height - MARGIN.top - MARGIN.bottom);
@@ -325,8 +340,8 @@ export function ExperimentsClimb({
     ? null
     : `${before && shown.length > 0 ? `M${xAt(xLo)} ${y(before.value)} ` : ""}${stairPoints.map((point, index) => (index === 0 && !before ? `M${x(point)} ${y(point.value)}` : `H${x(point)} V${y(point.value)}`)).join(" ")} H${xAt(xHi)}`;
   const labels: { point: Measured; text: string; delta: string; left: number; base: number; right: number }[] = [];
-  const biggest = shownKept
-    .filter((point) => point.bestBefore !== null)
+  const biggest = shownWon
+    .filter((point) => point.delta !== null)
     .sort((a, b) => Math.abs(gain(b) ?? 0) - Math.abs(gain(a) ?? 0))
     .slice(0, LABEL_COUNT);
   for (const point of biggest) {
@@ -443,8 +458,8 @@ export function ExperimentsClimb({
     }
     if (point.live) return { text: point.run.status, node: <StatusBadge {...runDisplay(point.run)} className="text-xs" /> };
     if (point.tentative) return quiet(m.experiments_climb_loading());
-    if (point === baseline) return quiet(m.experiments_climb_baseline());
-    if (point.kept) return { text: m.experiments_climb_legend_kept(), node: <span className="text-ink-green">{m.experiments_climb_legend_kept()}</span> };
+    if (point === baseline && point.ownGain === null) return quiet(m.experiments_climb_baseline());
+    if (point.won) return { text: m.experiments_climb_legend_kept(), node: <span className="text-ink-green">{m.experiments_climb_legend_kept()}</span> };
     return quiet(m.experiments_climb_legend_discarded());
   };
   const columns: DataColumn<ListRow>[] = [
@@ -482,7 +497,7 @@ export function ExperimentsClimb({
       cellClassName: "tabular-nums",
       cell: (row) => {
         const step = stepOf(row);
-        return step === null ? "" : <span className={row.point?.kept ? "text-ink-green" : "text-ink-subtext"}>{ltr(signed(step))}</span>;
+        return step === null ? "" : <span className={row.point?.won ? "text-ink-green" : "text-ink-subtext"}>{ltr(signed(step))}</span>;
       },
     },
     {
@@ -599,7 +614,7 @@ export function ExperimentsClimb({
             {zoomed && <clipPath id={clipId}><rect x={start} y={MARGIN.top} width={innerWidth} height={innerHeight} /></clipPath>}
             <g clipPath={zoomed ? `url(#${clipId})` : undefined}>
             {stair && <path d={stair} fill="none" stroke="var(--mark-green)" strokeWidth="1.75" />}
-            {shown.filter((point) => !point.kept && !point.live).map((point) => (
+            {shown.filter((point) => !point.won && !point.live).map((point) => (
               <circle key={point.experiment.id} cx={x(point)} cy={y(point.value)} r={point === hovered ? 4.5 : 3} fill={point === hovered ? "var(--text)" : "var(--subtext)"} />
             ))}
             {shown.filter((point) => point.live).map((point) => (
@@ -612,7 +627,7 @@ export function ExperimentsClimb({
               </text>
             ))}
             {best && shown.includes(best) && <circle cx={x(best)} cy={y(best.value)} r={9} fill="var(--mark-green)" fillOpacity="0.15" stroke="var(--mark-green)" strokeWidth="1.5" />}
-            {shownKept.map((point) => (
+            {shownWon.map((point) => (
               <circle key={point.experiment.id} cx={x(point)} cy={y(point.value)} r={point === hovered ? 5 : 3.5} fill="var(--mark-green)" stroke="var(--base)" />
             ))}
             {shown.filter((point) => point.rerun).map((point) => (
@@ -699,6 +714,7 @@ function ClimbReadout({ point, at, box, spec }: { point: Measured; at: { x: numb
   let verdict: ReactNode = null;
   if (point.live) verdict = m.experiments_climb_still_running();
   else if (point.tentative) verdict = m.experiments_climb_loading();
+  else if (point.ownGain !== null) verdict = <span className={point.won ? "text-ink-green" : undefined}>{m.experiments_climb_own_gain({ gain: ltr(plain({ ...spec, sign: undefined }, point.ownGain)) })}</span>;
   else if (point.kept && point.bestBefore === null) verdict = m.experiments_climb_baseline();
   else if (point.kept && point.bestBefore !== null) verdict = <span className="text-ink-green">{m.experiments_climb_new_best({ delta: ltr(plain({ ...spec, sign: undefined }, Math.abs(point.value - point.bestBefore))) })}</span>;
   else if (point.bestBefore !== null) verdict = m.experiments_climb_vs_best({ best: ltr(plain(spec, point.bestBefore)) });

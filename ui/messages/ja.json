@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "実験 {number}",
   "experiments_climb_baseline": "ベースライン",
   "experiments_climb_new_best": "新しいベスト（{delta} 改善）",
+  "experiments_climb_own_gain": "この実験自体の改善: {gain}",
   "experiments_climb_vs_best": "当時のベスト: {best}",
   "experiments_climb_running": "実行中",
   "experiments_climb_outside_zoom": "ズーム範囲外",

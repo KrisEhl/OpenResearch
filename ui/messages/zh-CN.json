@@ -3160,6 +3160,7 @@
   "experiments_climb_number": "实验 {number}",
   "experiments_climb_baseline": "基线",
   "experiments_climb_new_best": "新最佳，提升 {delta}",
+  "experiments_climb_own_gain": "自身改进 {gain}",
   "experiments_climb_vs_best": "当时最佳：{best}",
   "experiments_climb_running": "运行中",
   "experiments_climb_outside_zoom": "缩放范围外",
