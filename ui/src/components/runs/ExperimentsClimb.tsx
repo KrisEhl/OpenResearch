@@ -374,12 +374,19 @@ export function ExperimentsClimb({
   const zoomTo = (a: number, b: number) => {
     const valueAt = (px: number) => xLo + ((px - start) / (innerWidth || 1)) * (xHi - xLo);
     const [lo, hi] = [valueAt(Math.min(a, b)), valueAt(Math.max(a, b))];
-    const inside = shown.filter((point) => xOf(point) >= lo && xOf(point) <= hi).map((point) => point.ordinal);
-    const next = axis === "time"
-      ? (inside.length > 0 ? { from: Math.min(...inside), to: Math.max(...inside) } : null)
-      : { from: Math.max(from, Math.ceil(lo)), to: Math.min(to, Math.floor(hi)) };
-    if (next && next.from <= next.to) remember();
-    if (next && next.from <= next.to) setRange({ from: next.from === 1 ? null : next.from, to: next.to === total ? null : next.to });
+    const ordinals = (points: Measured[]) => points.map((point) => point.ordinal);
+    const byX = [...shown].sort((a, b) => xOf(a) - xOf(b));
+    const inside = ordinals(byX.filter((point) => xOf(point) >= lo && xOf(point) <= hi));
+    const around = [...ordinals(byX.filter((point) => xOf(point) < lo)).slice(-1), ...ordinals(byX.filter((point) => xOf(point) > hi)).slice(0, 1)];
+    const covered = axis === "time" ? inside : [Math.max(from, Math.ceil(lo)), Math.min(to, Math.floor(hi))];
+    const chosen = covered.length > 0 && covered[0] <= covered[covered.length - 1] ? covered
+      : axis === "time" ? around
+      : [Math.max(from, Math.floor(lo)), Math.min(to, Math.ceil(hi))];
+    if (chosen.length === 0) return;
+    const next = { from: Math.min(...chosen), to: Math.max(...chosen) };
+    if (next.from === from && next.to === to) return;
+    remember();
+    setRange({ from: next.from === 1 ? null : next.from, to: next.to === total ? null : next.to });
   };
   const zoomValuesTo = (a: number, b: number) => {
     const valueAt = (px: number) => yLo + (1 - (px - MARGIN.top) / (innerHeight || 1)) * (yHi - yLo);
