@@ -27,11 +27,6 @@ Written 2026-12-28. Ordered by how much each item matters for daily use.
 - **A machine only gets a row once a run used it.** An ssh machine that is connected but never
   ran anything cannot be given hours or cores in advance.
 
-- **Two tests fail because of the fork** (full suite run on 2026-12-30, after merging upstream `66a48da9`):
-  `update.spec.ts` "Apply names a change still being made, then applies once it finishes" never shows the
-  "Work is still running" dialog; it failed before the merge too, so a fork change to how a run starts is the
-  likely cause. `remote.spec.ts` "a file on its way to a machine whose login is gone comes back at once" ends
-  with the remote session `reconnecting` where upstream has `disconnected`; cause not found.
 - **Four upgrade tests fail on this Mac on untouched upstream too** (`upgrade.spec.ts`: rented box,
   Kubernetes, Modal, Modal GPU), so they say nothing about the fork here. CI would tell.
 - **`swarm-questions.spec.ts` "a dismissed question wakes its asker" fails now and then** when the whole

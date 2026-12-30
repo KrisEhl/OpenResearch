@@ -161,7 +161,7 @@ export function QueuedRuns({ sessions, owners }: { sessions: ReadonlySet<string>
   const queue = useRunQueue();
   const entries = waitingIn(queue.data, sessions);
   if (queue.isError) {
-    return <p role="alert" className="m-0 mb-2.5 text-xs text-accent-red">{m.run_queue_failed({ error: queue.error.message })}</p>;
+    return <p role="status" className="m-0 mb-2.5 text-xs text-accent-red">{m.run_queue_failed({ error: queue.error.message })}</p>;
   }
   const stuck = <StuckRuns view={queue.data} sessions={sessions} />;
   if (entries.length === 0) return stuck;

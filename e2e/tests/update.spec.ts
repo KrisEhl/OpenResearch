@@ -193,7 +193,7 @@ test('Apply names a change still being made, then applies once it finishes', asy
   await expect(page.getByText('Logging.', { exact: true })).toBeVisible()
   const chat = present(new URL(page.url()).pathname.split('/').at(-1), 'a chat in the address')
 
-  const starting = request(`${orx.url}/api/runs`, { method: 'POST', headers: { origin: orx.url, 'content-type': 'application/json', 'content-length': 2, 'x-orx-chat': chat } })
+  const starting = request(`${orx.url}/api/runs/request`, { method: 'POST', headers: { origin: orx.url, 'content-type': 'application/json', 'content-length': 2, 'x-orx-chat': chat } })
   const answered = new Promise((resolve) => starting.on('response', (response) => resolve(response.resume())))
   starting.write('{')
 

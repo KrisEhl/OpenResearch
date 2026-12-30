@@ -231,7 +231,7 @@ export function askBeforeClosing({ showCustomDialog }: ReturnType<typeof createD
 }
 
 const writeNames: [RegExp, () => string][] = [
-  [/ \/api\/runs$/, m.pending_write_run],
+  [/ \/api\/runs\/request$/, m.pending_write_run],
   [/ \/api\/projects(\/scratch)?$/, m.pending_write_project],
   [/\/(github|overleaf)(\/|$)/, m.pending_write_sync],
   [/\/latex$/, m.pending_write_latex],

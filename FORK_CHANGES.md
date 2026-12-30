@@ -72,7 +72,7 @@ Files: `crates/chats/src/swarm.rs` (`directed_swarm`, `resolve_swarm_for_reader`
 
 ### Merged upstream main at `66a48da9`
 
-Upstream `main` up to `66a48da9`: the `ui/src` folder layout (`api/`, `components/<area>/`, `hooks/`, `mutations/`, `queries/`, `utils/`), the `ssh` crate split out of `remote` (now `remote-app`), the run crates' boundaries, live events on one listener, and stricter lint behind `pnpm lint` and `pnpm lint:rust`. The fork's run code uses the `ssh` crate, its UI files moved into the new layout, and its tests call the typed `orx.call`. On this Mac, four of upstream's new upgrade tests (rented box, Kubernetes, Modal, Modal GPU) fail on untouched upstream too. Two tests fail because of the fork; [FOLLOW_UP.md](docs/fork/FOLLOW_UP.md) lists them.
+Upstream `main` up to `66a48da9`: the `ui/src` folder layout (`api/`, `components/<area>/`, `hooks/`, `mutations/`, `queries/`, `utils/`), the `ssh` crate split out of `remote` (now `remote-app`), the run crates' boundaries, live events on one listener, and stricter lint behind `pnpm lint` and `pnpm lint:rust`. The fork's run code uses the `ssh` crate, its UI files moved into the new layout, and its tests call the typed `orx.call`. On this Mac, four of upstream's new upgrade tests (rented box, Kubernetes, Modal, Modal GPU) fail on untouched upstream too. Two tests failed because of the fork and were fixed the same day: the "work is still running" dialog did not recognise a run being started, because the fork's launch route is `/api/runs/request`, and a failed poll of the run queue showed as an alert above the chat, where the run banner uses a status line.
 
 ### The home moves to another machine
 
