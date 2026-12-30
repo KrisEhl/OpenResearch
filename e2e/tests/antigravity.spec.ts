@@ -201,7 +201,7 @@ test('switching an Antigravity chat to Bypass permissions allows the prompts of 
   ])
 })
 
-test('an Antigravity steer the agent has not answered survives orx up crashing and is recorded once',async ({ page, agent, launchOrx }) => {
+test('an Antigravity steer the agent has not answered survives orx up crashing and is recorded once', async ({ page, agent, launchOrx }) => {
   const orx = await launchOrx({ antigravity: true })
   await openAntigravity(orx, page, 'agy-restart-steer')
   agent.script('Profile the data loader.', [{ say: 'Profiling the loader. ' }, { hold: 'profiling' }, { say: 'Decoding dominates.' }])
