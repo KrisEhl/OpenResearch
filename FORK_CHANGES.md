@@ -36,7 +36,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
-| 2026-12-30 | A chat whose swarm ended reads the board of the swarm running now | uncommitted |
+| 2026-12-30 | A chat whose swarm ended reads the board of the swarm running now | [`ee7ce312`](https://github.com/KrisEhl/OpenResearch/commit/ee7ce312) |
 | 2026-12-30 | Merged upstream main at `66a48da9` | [`08738fcc`](https://github.com/KrisEhl/OpenResearch/commit/08738fcc) |
 | 2026-12-27 | The home moves to another machine | [`ac50c08f`](https://github.com/KrisEhl/OpenResearch/commit/ac50c08f) |
 | 2026-12-27 | Standby copies of the store and data folder | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
