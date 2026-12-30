@@ -378,10 +378,9 @@ export function ExperimentsClimb({
     const byX = [...shown].sort((a, b) => xOf(a) - xOf(b));
     const inside = ordinals(byX.filter((point) => xOf(point) >= lo && xOf(point) <= hi));
     const around = [...ordinals(byX.filter((point) => xOf(point) < lo)).slice(-1), ...ordinals(byX.filter((point) => xOf(point) > hi)).slice(0, 1)];
-    const covered = axis === "time" ? inside : [Math.max(from, Math.ceil(lo)), Math.min(to, Math.floor(hi))];
-    const chosen = covered.length > 0 && covered[0] <= covered[covered.length - 1] ? covered
-      : axis === "time" ? around
-      : [Math.max(from, Math.floor(lo)), Math.min(to, Math.ceil(hi))];
+    const chosen = inside.length === 0 ? around
+      : axis === "time" ? inside
+      : [Math.max(from, Math.ceil(lo)), Math.min(to, Math.floor(hi))];
     if (chosen.length === 0) return;
     const next = { from: Math.min(...chosen), to: Math.max(...chosen) };
     if (next.from === from && next.to === to) return;
