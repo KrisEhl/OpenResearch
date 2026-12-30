@@ -11,7 +11,7 @@ import { backendName } from "@/utils/computeTargets";
 import { Button, Tooltip } from "@/components/ui";
 import { cn } from "@/components/ui/cn";
 import { backendFamily, usageQuery, useAgentMachines } from "@/utils/usage";
-import { machineLabel } from "@/components/settings/RunMachines";
+import { useMachineLabel } from "@/components/settings/RunMachines";
 import { QueuedRunRows, useRunQueue, waitingIn } from "@/components/runs/QueuedRuns";
 import { AgentShapeMark } from "./AgentShapeMark";
 import { asAgentShape, memberToneClasses } from "@/utils/swarmConfig";
@@ -263,6 +263,7 @@ export function SwarmComputePill({
   const agent = useAgentMachines().of(workspace);
   const { portalContainer } = useContext(WorkspaceDomContext);
   const [open, setOpen] = useState(false);
+  const machineLabel = useMachineLabel();
 
   const family = backendFamily(backend);
   const local = family === "local";

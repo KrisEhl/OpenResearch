@@ -159,7 +159,7 @@ test('a machine’s hours, run order and queue commands hold runs back until the
   await expect(page.locator('[data-run-queue]').getByText(hours)).toBeVisible()
 
   await page.goto(`${orx.url}/projects/${project.id}/settings/compute`)
-  const row = page.locator('[data-run-machines] tbody tr', { hasText: 'this computer' })
+  const row = page.locator('[data-run-machines] tbody tr', { hasText: /This (computer|laptop)/ })
   await expect(row.getByLabel(/is on from/)).toHaveValue(clock(from))
   await page.screenshot({ path: testInfo.outputPath('room-for-runs.png'), fullPage: true })
   await row.getByLabel(/is on from/).fill('')

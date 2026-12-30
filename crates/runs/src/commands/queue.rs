@@ -5,6 +5,7 @@ use std::time::Duration;
 use api::{bad_request, not_found, Agent, ApiError, Command, Method, StatusCode};
 use compute::backend::ExpRunArgs;
 use compute::handle::Key;
+use compute::StoredRun;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use store::LocalExperiment;
@@ -65,6 +66,17 @@ enum Decision {
 struct Pass {
     claimed: Vec<QueueEntry>,
     told: Vec<(String, i64, String)>,
+}
+
+fn run_with_experiment(db: RunsDb<'_>, run: &StoredRun) -> Result<String> {
+    let short = run.id.get(..8).unwrap_or(&run.id);
+    Ok(match db.get_local_experiment(&run.experiment_id)? {
+        Some(experiment) => format!(
+            "run {short} of \"{}\"",
+            experiment.title.as_deref().unwrap_or(&experiment.slug)
+        ),
+        None => format!("run {short}"),
+    })
 }
 
 pub fn machine_name(id: &str) -> String {
@@ -197,13 +209,12 @@ impl Runs {
                 return Ok((Decision::Hold(format!("run {run_id} was not found")), None));
             };
             if !is_terminal_status(&run.status) {
-                return Ok((Decision::Wait(format!("waiting for run {run_id}")), None));
+                let name = run_with_experiment(db, &run)?;
+                return Ok((Decision::Wait(format!("waiting for {name}")), None));
             }
             if dep.ok && run.status != "done" {
-                return Ok((
-                    Decision::Hold(format!("run {run_id} ended {}", run.status)),
-                    None,
-                ));
+                let name = run_with_experiment(db, &run)?;
+                return Ok((Decision::Hold(format!("{name} ended {}", run.status)), None));
             }
         }
         let mut swarm = None;

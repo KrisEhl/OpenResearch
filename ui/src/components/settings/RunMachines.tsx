@@ -1,19 +1,27 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MachineChange, MachineView } from "@/api/api.gen";
 import { autoDir, fmtNumber, ltr } from "@/utils/i18n";
 import { m } from "@/paraglide/messages.js";
+import { useMachines } from "@/hooks/useMachines";
+import { defaultLocalName } from "@/utils/localMachine";
 import { useWorkspace } from "@/hooks/useWorkspace";
 import { useRunQueue } from "@/components/runs/QueuedRuns";
 import { DataTable, Input, Switch } from "@/components/ui";
 import type { DataColumn } from "@/components/ui";
 import { cn } from "@/components/ui/cn";
 
-export const machineLabel = (machine: Pick<MachineView, "id" | "name">) => machine.id === "local" ? m.machine_this_computer() : autoDir(machine.name);
+export function useMachineLabel() {
+  const { owner, machineName, oneMachine } = useMachines();
+  const hardware = useQuery(owner.queries.getLocalMachineQuery()).data;
+  const local = oneMachine ? defaultLocalName(hardware) : machineName("local");
+  return (machine: Pick<MachineView, "id" | "name">) => autoDir(machine.id === "local" ? local : machineName(machine.name));
+}
 
 const ROW = () => ({ className: "border-t border-border" });
 
 function CoresInput({ machine, save }: { machine: MachineView; save: (change: Omit<MachineChange, "id">) => void }) {
+  const machineLabel = useMachineLabel();
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? (machine.dedicatedCpus === null ? "" : String(machine.dedicatedCpus));
   function commit() {
@@ -52,6 +60,7 @@ const toClock = (minute: number | null) =>
   minute === null ? "" : `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
 function HoursInput({ machine, save }: { machine: MachineView; save: (change: Omit<MachineChange, "id">) => void }) {
+  const machineLabel = useMachineLabel();
   const [draft, setDraft] = useState<{ from: string; until: string } | null>(null);
   const shown = draft ?? { from: toClock(machine.onFrom), until: toClock(machine.onUntil) };
   function commit() {
@@ -79,6 +88,7 @@ function HoursInput({ machine, save }: { machine: MachineView; save: (change: Om
 }
 
 function GpuChoice({ machine, save }: { machine: MachineView; save: (change: Omit<MachineChange, "id">) => void }) {
+  const machineLabel = useMachineLabel();
   if (!machine.gpus) return <span className="text-muted">{m.run_machines_no_gpus()}</span>;
   const all = Array.from({ length: machine.gpus }, (_, index) => index);
   const chosen = new Set(machine.dedicatedGpus ?? all);
@@ -113,6 +123,7 @@ function GpuChoice({ machine, save }: { machine: MachineView; save: (change: Omi
 }
 
 export function RunMachinesSection() {
+  const machineLabel = useMachineLabel();
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
   const queue = useRunQueue();

@@ -7,7 +7,7 @@ import { autoDir, fmtClock, fmtNumber, ltr } from "@/utils/i18n";
 import { m } from "@/paraglide/messages.js";
 import { useWorkspace } from "@/hooks/useWorkspace";
 import { Button, IconButton, Tooltip } from "@/components/ui";
-import { machineLabel } from "@/components/settings/RunMachines";
+import { useMachineLabel } from "@/components/settings/RunMachines";
 
 
 export function useRunQueue() {
@@ -84,8 +84,7 @@ export function QueuedRunRows({ entries, owners }: { entries: QueueItem[]; owner
 
 type StuckRun = QueueView["stuck"][number];
 
-function stuckCause(run: StuckRun): string {
-  const machine = machineLabel({ id: run.machine, name: run.machineName });
+function stuckCause(run: StuckRun, machine: string): string {
   if (run.cause === "lost") return m.run_stuck_lost({ machine });
   if (run.cause === "hours") return m.run_stuck_hours({ machine });
   if (run.cause === "held") return m.run_stuck_held({ machine });
@@ -93,6 +92,7 @@ function stuckCause(run: StuckRun): string {
 }
 
 function StuckRuns({ view, sessions }: { view: QueueView | undefined; sessions: ReadonlySet<string> }) {
+  const machineLabel = useMachineLabel();
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
   const mine = (chat: string | null) => chat !== null && sessions.has(chat);
@@ -130,7 +130,7 @@ function StuckRuns({ view, sessions }: { view: QueueView | undefined; sessions: 
             <span className="shrink-0 font-mono tabular-nums text-subtext">{ltr(run.label)}</span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-text">{autoDir(run.experiment)}</span>
-              <span className="text-muted">{stuckCause(run)}</span>
+              <span className="text-muted">{stuckCause(run, machineLabel({ id: run.machine, name: run.machineName }))}</span>
               <span className="text-muted">{run.saved ? m.run_stuck_saved() : m.run_stuck_zero()}</span>
               {run.copyError && <span className="text-accent-red">{autoDir(run.copyError)}</span>}
             </span>
