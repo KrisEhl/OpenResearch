@@ -67,7 +67,12 @@ const BODY_ROW = "cursor-pointer border-t border-divider-subtle [&_td]:h-8 [&_td
 interface ShownRange {
   from: number | null;
   to: number | null;
+  since: number | null;
+  until: number | null;
 }
+
+const ALL_SHOWN: ShownRange = { from: null, to: null, since: null, until: null };
+const showsAll = (range: ShownRange) => range.from === null && range.to === null && range.since === null;
 
 interface ValueRange {
   lo: number;
@@ -79,8 +84,10 @@ const isRecord = (saved: unknown): saved is Record<string, unknown> => typeof sa
 function savedRange(saved: unknown): ShownRange | null {
   if (!isRecord(saved)) return null;
   const end = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 1 ? value : null);
-  const range = { from: end(saved.from), to: end(saved.to) };
-  return range.from === null && range.to === null ? null : range;
+  const { since, until } = saved;
+  const timed = typeof since === "number" && typeof until === "number" && Number.isFinite(since) && until > since;
+  const range = { from: end(saved.from), to: end(saved.to), since: timed ? since : null, until: timed ? until : null };
+  return showsAll(range) ? null : range;
 }
 
 function savedValueRange(saved: unknown): ValueRange | null {
@@ -222,8 +229,8 @@ export function ExperimentsClimb({
   const rangeKey = RANGE_KEY + projectId;
   const valueRangeKey = `${VALUE_RANGE_KEY}${projectId}:${label}`;
   const [savedShown, saveShown] = useStored(rangeKey, savedRange);
-  const range: ShownRange = savedShown ?? { from: null, to: null };
-  const setRange = (next: ShownRange) => saveShown(next.from === null && next.to === null ? null : next);
+  const range: ShownRange = savedShown ?? ALL_SHOWN;
+  const setRange = (next: ShownRange) => saveShown(showsAll(next) ? null : next);
   const [zoomed, setValueRange] = useStored(valueRangeKey, savedValueRange);
   const zoomScope = `${rangeKey}\n${valueRangeKey}`;
   const [zoomPast, setZoomPast] = useState<{ scope: string; steps: { range: ShownRange; valueRange: ValueRange | null }[] }>({ scope: zoomScope, steps: [] });
@@ -256,9 +263,10 @@ export function ExperimentsClimb({
 
   const from = Math.min(Math.max(range.from ?? 1, 1), total);
   const to = Math.min(Math.max(range.to ?? total, from), total);
-  const shown = points.filter((point) => point.ordinal >= from && point.ordinal <= to);
+  const { since, until } = range;
+  const shown = points.filter((point) => point.ordinal >= from && point.ordinal <= to && (since === null || until === null || (point.at >= since && point.at <= until)));
   const shownKept = shown.filter((point) => point.kept);
-  const before = kept.filter((point) => point.ordinal < from).at(-1);
+  const before = kept.filter((point) => point.ordinal < from || (since !== null && point.ordinal <= to && point.at < since)).at(-1);
   const scaled = shown.length > 0 ? shown : points;
   const innerHeight = Math.max(0, height - MARGIN.top - MARGIN.bottom);
   const values = [...scaled, ...(before && shown.length > 0 ? [before] : [])].map((point) => point.value);
@@ -270,7 +278,7 @@ export function ExperimentsClimb({
   const outsideCount = zoomed ? shown.filter((point) => point.value < yLo || point.value > yHi).length : 0;
   const showAll = () => {
     remember();
-    setRange({ from: null, to: null });
+    setRange(ALL_SHOWN);
     setValueRange(null);
   };
   useHotkey("Mod+Z", () => {
@@ -293,8 +301,8 @@ export function ExperimentsClimb({
   const start = MARGIN.start + Math.max(0, ...yTicks.map((tick) => tickText(tick).length)) * CHAR_WIDTH + 12;
   const innerWidth = Math.max(0, width - start - MARGIN.end);
   const times = scaled.map((point) => point.at);
-  const [firstAt, lastAt] = [Math.min(...times), Math.max(Math.max(...times), Math.min(...times) + 60_000)];
-  const xPad = axis === "time" ? (lastAt - firstAt) * 0.02 : 0.3;
+  const [firstAt, lastAt] = since !== null && until !== null ? [since, until] : [Math.min(...times), Math.max(Math.max(...times), Math.min(...times) + 60_000)];
+  const xPad = axis !== "time" ? 0.3 : since !== null ? 0 : (lastAt - firstAt) * 0.02;
   const [xLo, xHi] = axis === "time" ? [firstAt - xPad, lastAt + xPad] : [from - xPad, Math.max(to, from + 1) + xPad];
   const xOf = (point: Measured) => (axis === "time" ? point.at : point.ordinal);
   const xAt = (value: number) => start + ((value - xLo) / (xHi - xLo)) * innerWidth;
@@ -345,7 +353,7 @@ export function ExperimentsClimb({
       const next = order.at(Math.min(order.length - 1, Math.max(0, at < 0 && event.key === "ArrowLeft" ? order.length - 1 : keys[event.key])));
       setHoverId(null);
       setFocusId(next?.experiment.id ?? null);
-    } else if (event.key === "Escape" && (range.from !== null || range.to !== null || zoomed)) {
+    } else if (event.key === "Escape" && (!showsAll(range) || zoomed)) {
       event.preventDefault();
       event.stopPropagation();
       showAll();
@@ -374,18 +382,19 @@ export function ExperimentsClimb({
   const zoomTo = (a: number, b: number) => {
     const valueAt = (px: number) => xLo + ((px - start) / (innerWidth || 1)) * (xHi - xLo);
     const [lo, hi] = [valueAt(Math.min(a, b)), valueAt(Math.max(a, b))];
-    const ordinals = (points: Measured[]) => points.map((point) => point.ordinal);
     const byX = [...shown].sort((a, b) => xOf(a) - xOf(b));
-    const inside = ordinals(byX.filter((point) => xOf(point) >= lo && xOf(point) <= hi));
-    const around = [...ordinals(byX.filter((point) => xOf(point) < lo)).slice(-1), ...ordinals(byX.filter((point) => xOf(point) > hi)).slice(0, 1)];
-    const chosen = inside.length === 0 ? around
-      : axis === "time" ? inside
-      : [Math.max(from, Math.ceil(lo)), Math.min(to, Math.floor(hi))];
-    if (chosen.length === 0) return;
-    const next = { from: Math.min(...chosen), to: Math.max(...chosen) };
-    if (next.from === from && next.to === to) return;
+    const inside = byX.filter((point) => xOf(point) >= lo && xOf(point) <= hi);
+    const around = [...byX.filter((point) => xOf(point) < lo).slice(-1), ...byX.filter((point) => xOf(point) > hi).slice(0, 1)];
+    if (inside.length === 0 && around.length === 0) return;
+    const next = axis === "time"
+      ? { ...range, since: inside.length > 0 ? lo : Math.min(...around.map(xOf)), until: inside.length > 0 ? hi : Math.max(...around.map(xOf)) }
+      : inside.length > 0
+        ? { ...range, from: Math.max(from, Math.ceil(lo)), to: Math.min(to, Math.floor(hi)) }
+        : { ...range, from: Math.min(...around.map(xOf)), to: Math.max(...around.map(xOf)) };
+    if (next.until !== null && next.since !== null && next.until <= next.since) return;
+    if (next.from === from && next.to === to && next.since === since && next.until === until) return;
     remember();
-    setRange({ from: next.from === 1 ? null : next.from, to: next.to === total ? null : next.to });
+    setRange({ ...next, from: next.from === 1 ? null : next.from, to: next.to === total ? null : next.to });
   };
   const zoomValuesTo = (a: number, b: number) => {
     const valueAt = (px: number) => yLo + (1 - (px - MARGIN.top) / (innerHeight || 1)) * (yHi - yLo);
@@ -507,7 +516,7 @@ export function ExperimentsClimb({
           {liveCount > 0 && <span>{m.experiments_climb_running()} <span className="tabular-nums text-text">{fmtNumber(liveCount)}</span></span>}
           {loadingCount > 0 && <span>{m.experiments_climb_loading()} <span className="tabular-nums text-text">{fmtNumber(loadingCount)}</span></span>}
           {outsideCount > 0 && <span>{m.experiments_climb_outside_zoom()} <span className="tabular-nums text-text">{fmtNumber(outsideCount)}</span></span>}
-          {(range.from !== null || range.to !== null || zoomed) && <Button type="button" size="small" className="ms-auto" onClick={showAll}>{m.experiments_climb_range_reset()}</Button>}
+          {(!showsAll(range) || zoomed) && <Button type="button" size="small" className="ms-auto" onClick={showAll}>{m.experiments_climb_range_reset()}</Button>}
         </p>
       </div>
       <div
