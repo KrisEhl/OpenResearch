@@ -36,7 +36,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
-| 2026-12-30 | Bypass permissions reaches an Antigravity turn already running | uncommitted |
+| 2026-12-30 | Bypass permissions reaches an Antigravity turn already running | [`4c5e7448`](https://github.com/KrisEhl/OpenResearch/commit/4c5e7448) |
 | 2026-12-30 | Progress credits an experiment with the gain its own runs report | [`50b4da68`](https://github.com/KrisEhl/OpenResearch/commit/50b4da68) |
 | 2026-12-30 | A chat whose swarm ended reads the board of the swarm running now | [`ee7ce312`](https://github.com/KrisEhl/OpenResearch/commit/ee7ce312) |
 | 2026-12-30 | Merged upstream main at `66a48da9` | [`08738fcc`](https://github.com/KrisEhl/OpenResearch/commit/08738fcc) |
