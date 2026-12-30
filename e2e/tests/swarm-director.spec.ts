@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { literal, object, present } from '../src/shape.ts'
 import { expect, send, test } from '../src/test.ts'
 
@@ -222,4 +223,40 @@ test('a Director check-in answer shows when another chat\'s message is the only 
   await page.reload()
   await expect(page.getByText('Lane two finished its sweep.', { exact: true })).toBeVisible()
   await expect(page.getByText('DIRECTOR_CHECKIN_OK')).toBeVisible()
+})
+
+test('the Director of an ended swarm reads the board of the swarm running now, in its own project only', async ({ project, agent, orx }, info) => {
+  const { harnesses } = await orx.call('harnesses.list', null)
+  const acp = present(harnesses.find((h) => h.id.startsWith('acp:')), 'an ACP agent')
+  const start = (projectId: string, title: string) =>
+    orx.call('swarms.create', { id: projectId }, {
+      title,
+      goal: `Goal of ${title}.`,
+      config: { agents: [{ harness: acp.id, model: present(acp.defaultModel), count: 1 }] },
+      launchTurns: true,
+    })
+
+  const first = await start(project.id, 'First Swarm')
+  await orx.call('swarms.control', { id: first.swarm.id }, { action: 'stop' })
+  const director = present(first.swarm.companionSessionId, 'a Director chat')
+  const second = await start(project.id, 'Second Swarm')
+  const elsewhere = await start((await orx.createProject(`elsewhere-${info.testId.slice(-8)}`)).id, 'Elsewhere Swarm')
+
+  const ask = async (prompt: string, swarmId?: string) => {
+    const out = info.outputPath(`${prompt.replaceAll(/\W+/g, '-')}.txt`)
+    const body = `{"sessionId":"$ORX_SESSION_ID","token":"$ORX_AGENT_TOKEN","method":"tools/call","params":{"name":"swarm_who","arguments":{${swarmId ? `"swarmId":"${swarmId}"` : ''}}}}`
+    agent.script(prompt, [
+      { run: `curl -s --noproxy '*' -H 'content-type: application/json' -d "${body.replaceAll('"', '\\"')}" "http://127.0.0.1:$ORX_UP_PORT/api/internal/mcp" > '${out}.part'; mv '${out}.part' '${out}'` },
+      { say: 'Looked.' },
+    ])
+    await orx.call('chats.send', { id: director }, { text: prompt })
+    let answer = ''
+    await expect.poll(async () => (answer = await readFile(out, 'utf8').catch(() => '')), { timeout: 30_000 }).not.toBe('')
+    return answer
+  }
+
+  expect(await ask('Which swarm runs now?')).toContain('Swarm: Second Swarm')
+  expect(await ask('Open the other project.', elsewhere.swarm.id)).toContain('belongs to another project')
+  await orx.call('swarms.control', { id: second.swarm.id }, { action: 'stop' })
+  expect(await ask('Which swarm is yours again?')).toContain('Swarm: First Swarm')
 })

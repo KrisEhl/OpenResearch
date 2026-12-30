@@ -25,10 +25,7 @@ pub fn access(caller: &StoredChatSession) -> Result<SwarmToolAccess> {
             .is_some()
         {
             SwarmToolAccess::Member
-        } else if ChatsDb(&store)
-            .get_swarm_by_companion_session(&caller.id)?
-            .is_some()
-        {
+        } else if crate::swarm::directed_swarm(&store, &caller.id)?.is_some() {
             SwarmToolAccess::Companion
         } else if caller
             .side_parent_session_id

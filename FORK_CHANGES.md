@@ -36,6 +36,8 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
+| 2026-12-30 | A chat whose swarm ended reads the board of the swarm running now | uncommitted |
+| 2026-12-30 | Merged upstream main at `66a48da9` | [`08738fcc`](https://github.com/KrisEhl/OpenResearch/commit/08738fcc) |
 | 2026-12-27 | The home moves to another machine | [`ac50c08f`](https://github.com/KrisEhl/OpenResearch/commit/ac50c08f) |
 | 2026-12-27 | Standby copies of the store and data folder | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
 | 2026-12-27 | A chat starts fresh from the research record | [`3d7db7d1`](https://github.com/KrisEhl/OpenResearch/commit/3d7db7d1) |
@@ -61,6 +63,16 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 | 2026-12-19 | Queued agent switch no longer waits on the usage limit it escapes | [`161a1533`](https://github.com/KrisEhl/OpenResearch/commit/161a1533) |
 | 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
 | 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
+
+### A chat whose swarm ended reads the board of the swarm running now
+
+A chat that directed a swarm kept that role for good. When the user started the next swarm from it, orx made a separate Director chat, and the first chat's `swarm_read`, `swarm_who` and `swarm_questions` went on showing the finished swarm. Now a chat whose own swarm has stopped or completed counts as an observer while another swarm in its project is running or paused: those tools show that swarm, and the chat no longer gets the old swarm's Director playbook. With no other live swarm it keeps its Director role. A `swarmId` from another project is refused. To talk to the new Director, a chat uses `send`, `read` and `status` with the Director chat's id, as before.
+
+Files: `crates/chats/src/swarm.rs` (`directed_swarm`, `resolve_swarm_for_reader`), `crates/chats/src/commands/tools.rs` (`access`), `crates/chats/src/playbook.rs`, `e2e/tests/swarm-director.spec.ts`.
+
+### Merged upstream main at `66a48da9`
+
+Upstream `main` up to `66a48da9`: the `ui/src` folder layout (`api/`, `components/<area>/`, `hooks/`, `mutations/`, `queries/`, `utils/`), the `ssh` crate split out of `remote` (now `remote-app`), the run crates' boundaries, live events on one listener, and stricter lint behind `pnpm lint` and `pnpm lint:rust`. The fork's run code uses the `ssh` crate, its UI files moved into the new layout, and its tests call the typed `orx.call`. On this Mac, four of upstream's new upgrade tests (rented box, Kubernetes, Modal, Modal GPU) fail on untouched upstream too. Two tests fail because of the fork; [FOLLOW_UP.md](docs/fork/FOLLOW_UP.md) lists them.
 
 ### The home moves to another machine
 

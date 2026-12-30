@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use crate::db::ChatsDb;
 use agents::PLAYBOOK_REL;
 use projects::git::Repo;
 use store::LocalProject;
@@ -242,7 +241,7 @@ pub fn ensure_playbook(
     }
     let project_state = ProjectState::load(&project.id)?;
     let mut rendered = playbook_md(project, &project_state);
-    if let Some(swarm) = ChatsDb(&store).get_swarm_by_companion_session(session_id)? {
+    if let Some(swarm) = crate::swarm::directed_swarm(&store, session_id)? {
         rendered = append_director_playbook(rendered, &swarm);
     }
 

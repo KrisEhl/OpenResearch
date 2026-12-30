@@ -1151,40 +1151,64 @@ fn resolve_swarm_for_reader(
         let swarm = require_swarm(store, &member.swarm_id)?;
         return Ok((swarm, ReaderRole::Member(Box::new(member))));
     }
-    if let Some(swarm) = ChatsDb(store).get_swarm_by_companion_session(caller_session_id)? {
+    if let Some(swarm) = directed_swarm(store, caller_session_id)? {
         return Ok((swarm, ReaderRole::Companion));
     }
+    let caller = store
+        .get_chat_session(caller_session_id)?
+        .ok_or_else(|| anyhow!("Unknown chat session `{caller_session_id}`."))?;
     if let Some(swarm_id) = args
         .get("swarmId")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        return Ok((require_swarm(store, swarm_id)?, ReaderRole::Observer));
-    }
-    let caller = store
-        .get_chat_session(caller_session_id)?
-        .ok_or_else(|| anyhow!("Unknown chat session `{caller_session_id}`."))?;
-    if let Some(parent_id) = caller.side_parent_session_id.as_deref() {
-        if let Some(swarm) = ChatsDb(store).get_swarm_by_session(parent_id)? {
-            return Ok((swarm, ReaderRole::Observer));
+        let swarm = require_swarm(store, swarm_id)?;
+        if swarm.project_id != caller.project_id {
+            bail!("Swarm `{swarm_id}` belongs to another project, so this chat cannot open it.");
         }
-    }
-    if let Some(swarm) = ChatsDb(store).get_swarm_by_session(&caller.id)? {
         return Ok((swarm, ReaderRole::Observer));
+    }
+    let own = match caller.side_parent_session_id.as_deref() {
+        Some(parent_id) => ChatsDb(store).get_swarm_by_session(parent_id)?,
+        None => None,
+    };
+    let own = match own {
+        Some(swarm) => Some(swarm),
+        None => ChatsDb(store).get_swarm_by_session(&caller.id)?,
+    };
+    if let Some(swarm) = own.as_ref().filter(|swarm| !swarm_ended(swarm)) {
+        return Ok((swarm.clone(), ReaderRole::Observer));
     }
     let swarms = ChatsDb(store).list_project_swarms(&caller.project_id)?;
     let swarm = swarms
-        .into_iter()
+        .iter()
         .find(|s| s.status == "running")
-        .or_else(|| {
-            ChatsDb(store)
-                .list_project_swarms(&caller.project_id)
-                .ok()
-                .and_then(|list| list.into_iter().next())
-        })
+        .or_else(|| swarms.iter().find(|s| !swarm_ended(s)))
+        .or(own.as_ref())
+        .or_else(|| swarms.first())
+        .cloned()
         .ok_or_else(|| anyhow!("No swarm found in this project."))?;
     Ok((swarm, ReaderRole::Observer))
+}
+
+fn swarm_ended(swarm: &StoredSwarm) -> bool {
+    matches!(swarm.status.as_str(), "stopped" | "completed")
+}
+
+pub(crate) fn directed_swarm(store: &Store, session_id: &str) -> Result<Option<StoredSwarm>> {
+    let Some(swarm) = ChatsDb(store).get_swarm_by_companion_session(session_id)? else {
+        return Ok(None);
+    };
+    if swarm_ended(&swarm)
+        && ChatsDb(store)
+            .list_project_swarms(&swarm.project_id)?
+            .iter()
+            .any(|other| other.id != swarm.id && !swarm_ended(other))
+    {
+        return Ok(None);
+    }
+    Ok(Some(swarm))
 }
 
 pub fn mcp_swarm_read(caller_session_id: &str, args: &Value) -> Result<String> {
