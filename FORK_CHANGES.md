@@ -36,6 +36,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 | Date | Change | Commit |
 | --- | --- | --- |
+| 2026-12-30 | Bypass permissions reaches an Antigravity turn already running | uncommitted |
 | 2026-12-30 | Progress credits an experiment with the gain its own runs report | [`50b4da68`](https://github.com/KrisEhl/OpenResearch/commit/50b4da68) |
 | 2026-12-30 | A chat whose swarm ended reads the board of the swarm running now | [`ee7ce312`](https://github.com/KrisEhl/OpenResearch/commit/ee7ce312) |
 | 2026-12-30 | Merged upstream main at `66a48da9` | [`08738fcc`](https://github.com/KrisEhl/OpenResearch/commit/08738fcc) |
@@ -64,6 +65,12 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 | 2026-12-19 | Queued agent switch no longer waits on the usage limit it escapes | [`161a1533`](https://github.com/KrisEhl/OpenResearch/commit/161a1533) |
 | 2026-12-19 | Antigravity plan usage in percent | [`7d2626fa`](https://github.com/KrisEhl/OpenResearch/commit/7d2626fa) |
 | 2026-12-19 | SSH runs keep their host awake | [`5129d64e`](https://github.com/KrisEhl/OpenResearch/commit/5129d64e) |
+
+### Bypass permissions reaches an Antigravity turn already running
+
+Antigravity only skips its prompts when it is started with its skip flag, and orx starts it once per chat. Switching a chat from "Ask for approval" to "Bypass permissions" during a turn therefore changed nothing until the next turn: every command of the running turn still asked. A helper started by a chat on Auto begins on "Ask for approval", because Antigravity has no mode in between, so this is the first thing a user hits with a Gemini helper. Now orx answers the pending and following prompts of the running turn itself once the chat is on Bypass, as it already did for the other agents that speak the same protocol. Plan mode still asks.
+
+Files: `crates/agents-acp/src/driver/cards.rs` (`approve_permissions`), `e2e/tests/antigravity.spec.ts`.
 
 ### Progress credits an experiment with the gain its own runs report
 

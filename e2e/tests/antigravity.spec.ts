@@ -182,7 +182,26 @@ test('an Antigravity permission prompt is answered during the turn', async ({ pa
   expect(agentLog(orx).find(({ message }) => message.method === 'session/new')?.message.params).toBeTruthy()
 })
 
-test('an Antigravity steer the agent has not answered survives orx up crashing and is recorded once', async ({ page, agent, launchOrx }) => {
+test('switching an Antigravity chat to Bypass permissions allows the prompts of the turn already running', async ({ page, agent, launchOrx }) => {
+  const orx = await launchOrx({ antigravity: true })
+  await openAntigravity(orx, page, 'agy-bypass-mid-turn')
+  await page.getByRole('button', { name: /^Permissions:/ }).click()
+  await page.getByRole('menuitemradio', { name: /^Ask for approval(?:\s|$)/ }).click()
+  agent.script('Delete the stale checkpoints.', [{ permission: 'rm -rf checkpoints/stale' }, { permission: 'rm -rf checkpoints/older' }, { say: 'The stale checkpoints are gone.' }])
+  await send(page, 'Delete the stale checkpoints.')
+  await expect(page.getByRole('button', { name: 'Allow this action', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /^Permissions:/ }).click()
+  await page.getByRole('menuitemradio', { name: /^Bypass permissions(?:\s|$)/ }).click()
+  await expect(page.getByText('The stale checkpoints are gone.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Allow this action', exact: true })).toBeHidden()
+  const answers = agentLog(orx).filter(({ direction, message }) => direction === '←' && message.result?.outcome)
+  expect(answers.map(({ message }) => message.result?.outcome)).toMatchObject([
+    { outcome: 'selected', optionId: 'opaque-allow' },
+    { outcome: 'selected', optionId: 'opaque-allow' },
+  ])
+})
+
+test('an Antigravity steer the agent has not answered survives orx up crashing and is recorded once',async ({ page, agent, launchOrx }) => {
   const orx = await launchOrx({ antigravity: true })
   await openAntigravity(orx, page, 'agy-restart-steer')
   agent.script('Profile the data loader.', [{ say: 'Profiling the loader. ' }, { hold: 'profiling' }, { say: 'Decoding dominates.' }])
