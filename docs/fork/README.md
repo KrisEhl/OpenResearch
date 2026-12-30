@@ -14,9 +14,8 @@ What this fork adds to OpenResearch, how to use it, and what is left to do. Writ
 ## State on 2026-12-28
 
 - **Base:** upstream `main` at `66a48da9` (v0.3.0), merged on 2026-12-30.
-- **Branch:** the work since 2026-12-21 is on `feat/findings-tab`. `main` and the GitHub fork are
-  still at `e9e82464`, so none of it is pushed. FORK_CHANGES.md says everything lives on `main`;
-  that holds again once `main` is fast-forwarded.
+- **Branch:** everything is on `main`, which is pushed to the GitHub fork. The fork uses no other
+  branches.
 - **Installed app:** `/Applications/OpenResearch.app` is built from `d4a86980`, with auto-update
   off. Earlier builds are kept in a backup folder outside the repo.
 - **Store:** the fork migrations `9001` and `9002` have run on the live store. A build without

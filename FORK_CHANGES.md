@@ -18,7 +18,7 @@ To swap the new bundle in without stopping agents, move `dist/OpenResearch.app` 
 
 ## Working on this fork
 
-- **Everything lives on `main`,** which is also what the installed app is built from. Branch for a change, then fast-forward `main`.
+- **Everything lives on `main`,** which is also what the installed app is built from. Commit straight to `main`; the fork uses no other branches.
 - **Take upstream by merging, not rebasing,** so the commit links in this file stay valid. After a merge, update the "Base" line above.
 - **Every fork change gets a row and a section below,** in a `chore:` commit after the change's own commit, which it links.
 - **Never use "Update now" in Settings and never turn auto-update back on.** Either installs an upstream build over the fork.

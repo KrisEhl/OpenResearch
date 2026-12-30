@@ -6,10 +6,8 @@ Written 2026-12-28. Ordered by how much each item matters for daily use.
 
 | Item | Why | Size |
 | --- | --- | --- |
-| Fast-forward `main` to `feat/findings-tab` and push | The installed app is built from a branch that exists only on this computer. The fork's own rule is that everything lives on `main`. Check before pushing that no machine or host names are in the diff: the GitHub fork is public | small |
 | Set up one standby copy | None is set, so a lost disk still loses everything. `orx standby add ssh:<machine>`; the first copy is about the size of the data folder | small |
 | Decide on the stale `store.db.before-fork` | It is a full copy of the store from before migration `9001` and is not updated. Keep it only as long as going back to the official app is an option | small |
-| Run the full e2e suite once | Only the specs each change touched were run. `run-log-move.spec.ts` failed once and passed three times; the cause is unknown | medium |
 
 ## 2. Known problems
 
